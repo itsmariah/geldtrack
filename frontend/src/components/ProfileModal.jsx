@@ -6,6 +6,7 @@ import PasswordMatchHint from './PasswordMatchHint'
 import PasswordInput from './PasswordInput'
 import FotoPicker from './FotoPicker'
 import ExcluirContaModal from './ExcluirContaModal'
+import LimparDadosModal from './LimparDadosModal'
 import { Loader2, X } from 'lucide-react'
 
 export default function ProfileModal({ onClose }) {
@@ -18,6 +19,8 @@ export default function ProfileModal({ onClose }) {
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
   const [excluindoConta, setExcluindoConta] = useState(false)
+  const [limpandoDados, setLimpandoDados] = useState(false)
+  const ehDono = user?.familia?.papel === 'dono'
 
   const handleFotoChange = (novaFoto) => {
     setFoto(novaFoto)
@@ -59,6 +62,7 @@ export default function ProfileModal({ onClose }) {
   }
 
   if (excluindoConta) return <ExcluirContaModal onClose={() => setExcluindoConta(false)} />
+  if (limpandoDados) return <LimparDadosModal onClose={() => setLimpandoDados(false)} onConcluido={onClose} />
 
   return (
     <Modal onClose={onClose}>
@@ -143,6 +147,20 @@ export default function ProfileModal({ onClose }) {
             </button>
           </div>
         </form>
+
+        <div className="profile-danger-zone">
+          <div>
+            <strong>Limpar dados</strong>
+            <span className="form-hint">
+              {ehDono
+                ? 'Apaga em massa transações, contas, metas, orçamentos, eventos ou recorrências, à sua escolha.'
+                : 'Só o dono da família pode limpar os dados.'}
+            </span>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm btn-outline-danger" onClick={() => setLimpandoDados(true)} disabled={!ehDono}>
+            Limpar dados
+          </button>
+        </div>
 
         <div className="profile-danger-zone">
           <div>

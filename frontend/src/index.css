@@ -860,6 +860,16 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 .btn-outline-danger:hover:not(:disabled) { background: rgba(239,68,68,0.1); border-color: var(--red); color: var(--red); }
 .excluir-conta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding-left: 20px; color: var(--text-muted); font-size: 14px; }
 .excluir-conta-aviso { font-weight: 600; color: var(--red); font-size: 14px; margin-bottom: 20px; }
+.profile-danger-zone + .profile-danger-zone { margin-top: 16px; padding-top: 16px; }
+.limpar-dados-carregando { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 14px; padding: 12px 0; }
+.limpar-dados-opcoes { border: none; padding: 0; }
+.limpar-dados-opcoes .checkbox-row { margin-bottom: 0; padding: 7px 0; }
+.limpar-dados-opcoes .checkbox-row:has(input:disabled) { color: var(--text-muted); cursor: not-allowed; }
+.limpar-dados-opcoes .checkbox-row input:disabled { cursor: not-allowed; }
+.limpar-dados-tudo { font-weight: 600; border-bottom: 1px solid var(--border); }
+.limpar-dados-nome { flex: 1; }
+.limpar-dados-total { font-size: 13px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.limpar-dados-exportar { margin-bottom: 16px; }
 
 /* ── DASHBOARD ── */
 .dashboard-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }

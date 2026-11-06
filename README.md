@@ -601,6 +601,8 @@ Base URL: `http://localhost:3001/api`
 | POST | `/familia/entrar` | Entrar numa família existente por código (troca a família do usuário logado) | Sim |
 | POST | `/familia/sair` | Sair da família atual (recebe uma família pessoal nova) | Sim |
 | DELETE | `/familia/membros/:usuarioId` | Remover um membro da família (só o dono) | Sim |
+| GET | `/familia/limpar-dados/resumo` | Quantidade de itens de cada tipo na família, mostrada antes de limpar (só o dono) | Sim |
+| POST | `/familia/limpar-dados` | Apagar em massa os itens escolhidos, com a senha de novo (só o dono; ver `utils/limparDados.js`) | Sim |
 
 ### Grupos
 
@@ -1100,7 +1102,8 @@ Categorias (/categorias)
 Família (/familia)
     ├── Ver membros da família e o papel de cada um
     ├── Entrar em outra família por código, ou compartilhar o código próprio
-    └── Remover membro / sair da família
+    ├── Remover membro / sair da família
+    └── Limpar dados em massa, escolhendo o que apagar (só o dono, pelo perfil)
         ↓
 Eventos (/eventos)
     ├── Criar evento com data e orçamento opcional (ex: uma viagem)

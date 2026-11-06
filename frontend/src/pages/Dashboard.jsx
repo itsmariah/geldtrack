@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
+import { exportarTransacoesCsv } from '../utils/exportarTransacoes'
 import SummaryCards from '../components/SummaryCards'
 import TransactionModal from '../components/TransactionModal'
 import TransactionList from '../components/TransactionList'
@@ -205,20 +206,7 @@ export default function Dashboard() {
     setExporting(true)
     setError('')
     try {
-      const res = await api.get('/transactions/export', {
-        params: buildFilterParams(),
-        responseType: 'blob',
-      })
-      const url = URL.createObjectURL(res.data)
-      const now = new Date()
-      const dataArquivo = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `geldtrack-transacoes-${dataArquivo}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      await exportarTransacoesCsv(buildFilterParams())
     } catch (err) {
       console.error(err)
       setError('Não foi possível exportar as transações. Tente novamente.')

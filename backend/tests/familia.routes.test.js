@@ -219,3 +219,91 @@ describe('DELETE /api/familia/membros/:usuarioId', () => {
     expect(usuarioUpdateSpy).toHaveBeenCalledWith({ where: { id: 8 }, data: { familiaId: 22, papelFamilia: 'dono' } });
   });
 });
+
+describe('GET /api/familia/limpar-dados/resumo', () => {
+  it('retorna 403 quando quem chama não é dono', async () => {
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'membro' });
+
+    const res = await request(app).get('/api/familia/limpar-dados/resumo').set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('retorna as quantidades só da família de quem chama', async () => {
+    const transacaoSpy = vi.spyOn(prisma.transacao, 'count').mockResolvedValue(12);
+    for (const m of ['transferencia', 'recorrencia', 'meta', 'orcamento', 'evento', 'conexaoBancaria']) {
+      vi.spyOn(prisma[m], 'count').mockResolvedValue(0);
+    }
+    vi.spyOn(prisma.conta, 'count').mockResolvedValue(2);
+    vi.spyOn(prisma.usuario, 'count').mockResolvedValue(1);
+
+    const res = await request(app).get('/api/familia/limpar-dados/resumo').set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ transacoes: 12, contas: 2, membros: 1 });
+    expect(transacaoSpy).toHaveBeenCalledWith({ where: { familiaId: 1 } });
+  });
+});
+
+describe('POST /api/familia/limpar-dados', () => {
+  const bcrypt = require('bcryptjs');
+  const pluggyClient = require('../utils/pluggyClient');
+  const limpar = (body) => request(app).post('/api/familia/limpar-dados').set('Authorization', `Bearer ${token}`).send(body);
+
+  beforeEach(async () => {
+    const senha = await bcrypt.hash('certa123', 4);
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'dono', senha });
+  });
+
+  it('retorna 403 quando quem chama não é dono, mesmo com a senha certa', async () => {
+    const senha = await bcrypt.hash('certa123', 4);
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'membro', senha });
+    const txSpy = vi.spyOn(prisma, '$transaction');
+
+    const res = await limpar({ senha: 'certa123', itens: ['transacoes'] });
+
+    expect(res.status).toBe(403);
+    expect(txSpy).not.toHaveBeenCalled();
+  });
+
+  it('retorna 400 sem senha', async () => {
+    const txSpy = vi.spyOn(prisma, '$transaction');
+    const res = await limpar({ itens: ['transacoes'] });
+    expect(res.status).toBe(400);
+    expect(txSpy).not.toHaveBeenCalled();
+  });
+
+  it('retorna 400 com item vazio ou desconhecido', async () => {
+    const txSpy = vi.spyOn(prisma, '$transaction');
+    expect((await limpar({ senha: 'certa123', itens: [] })).status).toBe(400);
+    expect((await limpar({ senha: 'certa123', itens: ['grupos'] })).status).toBe(400);
+    expect(txSpy).not.toHaveBeenCalled();
+  });
+
+  it('retorna 403 com a senha errada, sem apagar nada', async () => {
+    const txSpy = vi.spyOn(prisma, '$transaction');
+    const res = await limpar({ senha: 'errada', itens: ['transacoes'] });
+    expect(res.status).toBe(403);
+    expect(txSpy).not.toHaveBeenCalled();
+  });
+
+  it('limpa e revoga na Pluggy as conexões apagadas', async () => {
+    vi.spyOn(prisma, '$transaction').mockResolvedValue(['item-1']);
+    const deleteItemSpy = vi.spyOn(pluggyClient, 'deleteItem').mockResolvedValue();
+
+    const res = await limpar({ senha: 'certa123', itens: ['contas'] });
+
+    expect(res.status).toBe(204);
+    expect(deleteItemSpy).toHaveBeenCalledWith('item-1');
+  });
+
+  it('a limpeza vale mesmo se a revogação na Pluggy falhar', async () => {
+    vi.spyOn(prisma, '$transaction').mockResolvedValue(['item-1']);
+    vi.spyOn(pluggyClient, 'deleteItem').mockRejectedValue(new Error('fora do ar'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await limpar({ senha: 'certa123', itens: ['contas'] });
+
+    expect(res.status).toBe(204);
+  });
+});

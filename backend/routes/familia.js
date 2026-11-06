@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const prisma = require('../database/db');
 const authMiddleware = require('../middleware/auth');
@@ -6,6 +7,8 @@ const { validateNomeFamilia, validateCodigoFamilia } = require('../utils/validat
 const { validateFoto } = require('../utils/validateFoto');
 const { serializeFamilia } = require('../utils/serializeFamilia');
 const { gerarCodigoUnico } = require('../utils/gerarCodigoFamilia');
+const { limparDados, normalizarItens, resumoDosDados } = require('../utils/limparDados');
+const pluggyClient = require('../utils/pluggyClient');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -19,6 +22,17 @@ const dataLimiter = rateLimit({
   message: { error: 'Muitas requisições. Tente novamente em alguns minutos.' },
 });
 router.use(dataLimiter);
+
+// Limpar dados pede a senha de novo — limite por usuário, pra não dar pra adivinhar a senha
+// de uma sessão roubada (mesma regra de excluir a conta).
+const limparDadosLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.userId),
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
 
 // foto é a imagem já redimensionada no upload (256px, ver frontend/src/utils/resizeImage.js),
 // então dá pra mandar junto com a lista de membros sem pesar a resposta.
@@ -144,6 +158,55 @@ router.delete('/membros/:usuarioId', async (req, res) => {
     res.status(204).send();
   } catch (err) {
     res.status(500).json({ error: 'Erro ao remover membro' });
+  }
+});
+
+// Quantidades mostradas antes de confirmar a limpeza — só o dono, o único que pode limpar.
+router.get('/limpar-dados/resumo', async (req, res) => {
+  try {
+    if (req.papelFamilia !== 'dono') return res.status(403).json({ error: 'Só o dono da família pode limpar os dados' });
+    res.json(await resumoDosDados(prisma, req.familiaId));
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao buscar os dados da família' });
+  }
+});
+
+// Pedido inválido é recusado antes do limitador: só as tentativas de senha contam nele.
+function validarLimpeza(req, res, next) {
+  if (req.papelFamilia !== 'dono') return res.status(403).json({ error: 'Só o dono da família pode limpar os dados' });
+
+  const { senha, itens } = req.body || {};
+  if (!senha) return res.status(400).json({ error: 'Digite sua senha para confirmar' });
+
+  req.itensLimpeza = normalizarItens(itens);
+  if (!req.itensLimpeza) return res.status(400).json({ error: 'Escolha o que deseja limpar' });
+  next();
+}
+
+// Apaga em massa os dados escolhidos, da família inteira — só o dono, com a senha de novo.
+// As regras estão em utils/limparDados.js.
+router.post('/limpar-dados', validarLimpeza, limparDadosLimiter, async (req, res) => {
+  try {
+    const user = await prisma.usuario.findUnique({ where: { id: req.userId }, select: { senha: true } });
+    if (!user || !(await bcrypt.compare(req.body.senha, user.senha))) {
+      return res.status(403).json({ error: 'Senha incorreta' });
+    }
+
+    const pluggyItemIds = await prisma.$transaction(
+      tx => limparDados(tx, { familiaId: req.familiaId, usuarioId: req.userId, itens: req.itensLimpeza }),
+      { timeout: 30000 }
+    );
+
+    // Revoga o acesso ao banco na Pluggy depois do commit — se falhar, os dados já foram
+    // limpos mesmo assim (o item fica órfão na Pluggy, sem nada apontando pra ele aqui).
+    for (const itemId of pluggyItemIds) {
+      try { await pluggyClient.deleteItem(itemId); } catch (err) { console.error('Erro ao revogar item na Pluggy:', err.message); }
+    }
+
+    res.status(204).send();
+  } catch (err) {
+    console.error('Erro ao limpar dados:', err);
+    res.status(500).json({ error: 'Erro ao limpar os dados' });
   }
 });
 
