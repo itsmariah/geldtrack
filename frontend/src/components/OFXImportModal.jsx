@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { readOFXFile, parseOFX } from '../utils/ofxParser'
+import { guessCategory } from '../utils/categoriaInteligente'
 import { fmt } from '../utils/format'
 import api from '../services/api'
 import { useCategorias } from '../context/CategoriasContext'
@@ -117,7 +118,21 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
 
   const toggle       = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, selected: !t.selected, _tocada: true } : t))
   const toggleAll    = (val)            => setTransactions(p => p.map(t => ({ ...t, selected: val, _tocada: true })))
-  const setcat       = (key, categoria) => setTransactions(p => p.map(t => t._key === key ? { ...t, categoria } : t))
+  const setcat       = (key, categoria) => setTransactions(p => p.map(t => t._key === key ? { ...t, categoria, _catTocada: true } : t))
+  // Renomear (ex: nome fantasia "Renilde Barros E Silva" → "Diarista"). Guarda o texto do
+  // extrato pra mostrar como referência. Se a pessoa ainda não escolheu a categoria à mão,
+  // tenta sugerir de novo pelo nome novo — mas só troca se achar algo melhor que "Outros".
+  const setDescricao = (key, descricao) => setTransactions(p => p.map(t => {
+    if (t._key !== key) return t
+    const original = t._descricaoOriginal ?? t.descricao
+    const sugestao = t._catTocada ? null : guessCategory(descricao, t.tipo)
+    return {
+      ...t,
+      descricao,
+      _descricaoOriginal: original,
+      categoria: sugestao && sugestao !== 'Outros' ? sugestao : t.categoria,
+    }
+  }))
   const setCustomCat = (key, value)     => setTransactions(p => p.map(t => t._key === key ? { ...t, customCategoria: value } : t))
   const toggleTipo   = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, tipo: t.tipo === 'receita' ? 'despesa' : 'receita' } : t))
 
@@ -255,6 +270,8 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
               </div>
             </div>
 
+            <p className="ofx-dica">Dica: clique na descrição para renomear (ex: trocar o nome da empresa pelo que foi a compra).</p>
+
             <div className="ofx-table-wrap">
               <table className="ofx-table">
                 <thead>
@@ -290,7 +307,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                         </button>
                       </td>
                       <td className="ofx-date">{t.data.split('-').reverse().join('/')}</td>
-                      <td className="ofx-desc" title={t.descricao}>
+                      <td className="ofx-desc">
                         {t._duplicada && (
                           <span
                             className="ofx-badge ofx-badge--existente"
@@ -299,7 +316,20 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                             Já existe
                           </span>
                         )}
-                        {t.descricao}
+                        <input
+                          type="text"
+                          className="ofx-desc-input"
+                          value={t.descricao}
+                          onChange={e => setDescricao(t._key, e.target.value)}
+                          placeholder="Sem descrição"
+                          title={t._descricaoOriginal !== undefined && t._descricaoOriginal !== t.descricao
+                            ? `No extrato: ${t._descricaoOriginal}`
+                            : t.descricao}
+                          aria-label={`Descrição da transação de ${fmt(t.valor)} em ${t.data.split('-').reverse().join('/')}`}
+                        />
+                        {t._descricaoOriginal !== undefined && t._descricaoOriginal !== t.descricao && (
+                          <span className="ofx-desc-original" title={t._descricaoOriginal}>no extrato: {t._descricaoOriginal}</span>
+                        )}
                       </td>
                       <td>
                         <select className="ofx-cat-select" value={t.categoria} onChange={e => setcat(t._key, e.target.value)}>
