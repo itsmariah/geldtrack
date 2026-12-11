@@ -290,6 +290,30 @@ Importa transações em lote (usado na importação de extrato OFX ou PDF — o 
 
 ---
 
+### POST /transactions/bulk/verificar 🔒
+
+Usado pela prévia da importação de extrato, antes do `bulk`: diz quais linhas já existem na conta escolhida, pra marcar e desmarcar essas linhas. Só leitura. "Já existe" = mesma conta, mesma data, mesmo tipo e mesmo valor; a descrição não entra, porque o banco e o lançamento manual quase nunca escrevem igual. Respeita a quantidade: duas linhas iguais no arquivo e uma já lançada → só uma marcada. Fica no limite geral das rotas de transação (não no de 20 importações por hora), porque trocar a conta na prévia refaz a verificação.
+
+**Body:**
+```json
+{
+  "contaId": 1,
+  "transactions": [
+    { "tipo": "receita", "valor": 20, "data": "2026-08-11" },
+    { "tipo": "despesa", "valor": 10, "data": "2026-08-10" }
+  ]
+}
+```
+
+**Resposta 200 OK** (`indice` = posição da linha na lista enviada):
+```json
+{ "duplicadas": [{ "indice": 1, "descricaoExistente": "Cinema" }] }
+```
+
+**Erros:** `400` com lista vazia, mais de 500 itens ou conta que não é da família.
+
+---
+
 ### POST /transactions 🔒
 
 Cria uma nova transação.

@@ -589,6 +589,50 @@ describe('POST /api/transactions/bulk', () => {
   });
 });
 
+describe('POST /api/transactions/bulk/verificar', () => {
+  it('devolve as linhas que já existem na conta, buscando só nas datas do extrato e na família do token', async () => {
+    const findSpy = vi.spyOn(prisma.transacao, 'findMany').mockResolvedValue([
+      { data: '2026-08-10', tipo: 'despesa', valor: new Prisma.Decimal('10.00'), descricao: 'Cinema' },
+    ]);
+
+    const res = await request(app)
+      .post('/api/transactions/bulk/verificar')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        contaId: 1,
+        transactions: [
+          { tipo: 'receita', valor: 20, data: '2026-08-11' },
+          { tipo: 'despesa', valor: 10, data: '2026-08-10' },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.duplicadas).toEqual([{ indice: 1, descricaoExistente: 'Cinema' }]);
+    const where = findSpy.mock.calls[0][0].where;
+    expect(where.familiaId).toBe(1);
+    expect(where.contaId).toBe(1);
+    expect(where.data.in.sort()).toEqual(['2026-08-10', '2026-08-11']);
+  });
+
+  it('rejeita conta de outra família (400) sem consultar transações', async () => {
+    vi.spyOn(prisma.conta, 'findFirst').mockResolvedValue(null);
+    const findSpy = vi.spyOn(prisma.transacao, 'findMany');
+
+    const res = await request(app)
+      .post('/api/transactions/bulk/verificar')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ contaId: 999, transactions: [{ tipo: 'despesa', valor: 10, data: '2026-08-10' }] });
+
+    expect(res.status).toBe(400);
+    expect(findSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejeita lista vazia (400)', async () => {
+    const res = await request(app).post('/api/transactions/bulk/verificar').set('Authorization', `Bearer ${token}`).send({ contaId: 1, transactions: [] });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('GET /api/transactions materializa recorrências vencidas', () => {
   it('cria a transação em falta de uma recorrência ativa antes de listar', async () => {
     vi.spyOn(prisma.recorrencia, 'findMany').mockResolvedValue([

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { readOFXFile, parseOFX } from '../utils/ofxParser'
 import { fmt } from '../utils/format'
@@ -35,6 +35,42 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const [pdfProtegido, setPdfProtegido] = useState(null) // arquivo aguardando a senha
   const [senhaPdf, setSenhaPdf]       = useState('')
   const inputRef = useRef(null)
+  const [verificando, setVerificando] = useState(false)
+  const verificacaoRef = useRef(0) // descarta respostas de verificações antigas (trocou de conta no meio)
+
+  // Marca as linhas que já existem na conta escolhida (mesma data, tipo e valor — ver
+  // backend/utils/marcarDuplicadas.js) e desmarca essas linhas. Refaz ao trocar a conta ou o
+  // tipo de alguma linha. Linha que a pessoa marcou/desmarcou à mão (_tocada) não muda de
+  // seleção sozinha; só ganha ou perde o aviso "Já existe".
+  const assinaturaTipos = transactions.map(t => t.tipo).join(',')
+  useEffect(() => {
+    if (step !== 'preview' || !contaId || transactions.length === 0) return
+    const id = ++verificacaoRef.current
+    const chaves = transactions.map(t => t._key)
+    setVerificando(true)
+    api.post('/transactions/bulk/verificar', {
+      contaId,
+      transactions: transactions.map(t => ({ data: t.data, tipo: t.tipo, valor: t.valor })),
+    })
+      .then(({ data }) => {
+        if (id !== verificacaoRef.current) return
+        const porChave = new Map(data.duplicadas.map(d => [chaves[d.indice], d.descricaoExistente]))
+        setTransactions(p => p.map(t => {
+          const duplicada = porChave.has(t._key)
+          const eraDuplicada = Boolean(t._duplicada)
+          const selected = t._tocada ? t.selected
+            : duplicada ? false
+            : eraDuplicada ? true
+            : t.selected
+          return { ...t, selected, _duplicada: duplicada ? { descricao: porChave.get(t._key) } : null }
+        }))
+      })
+      // Sem a verificação a importação continua possível — só não marca nada.
+      .catch(() => {})
+      .finally(() => { if (id === verificacaoRef.current) setVerificando(false) })
+    // Dependências de propósito sem "transactions": a própria resposta reescreve a lista
+    // (seleção/aviso), e isso não pode disparar outra verificação.
+  }, [step, contaId, transactions.length, assinaturaTipos])
 
   const processFile = async (file, senha) => {
     setError('')
@@ -78,8 +114,8 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
     if (f) processFile(f)
   }, [])
 
-  const toggle       = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, selected: !t.selected } : t))
-  const toggleAll    = (val)            => setTransactions(p => p.map(t => ({ ...t, selected: val })))
+  const toggle       = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, selected: !t.selected, _tocada: true } : t))
+  const toggleAll    = (val)            => setTransactions(p => p.map(t => ({ ...t, selected: val, _tocada: true })))
   const setcat       = (key, categoria) => setTransactions(p => p.map(t => t._key === key ? { ...t, categoria } : t))
   const setCustomCat = (key, value)     => setTransactions(p => p.map(t => t._key === key ? { ...t, customCategoria: value } : t))
   const toggleTipo   = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, tipo: t.tipo === 'receita' ? 'despesa' : 'receita' } : t))
@@ -118,6 +154,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   }
 
   const selected = transactions.filter(t => t.selected)
+  const qtdDuplicadas = transactions.filter(t => t._duplicada).length
   const totalReceitas = selected.filter(t => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0)
   const totalDespesas = selected.filter(t => t.tipo === 'despesa').reduce((s, t) => s + t.valor, 0)
 
@@ -194,7 +231,13 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
               </Alert>
             )}
             <div className="ofx-preview-header">
-              <span className="ofx-preview-count">{transactions.length} transação(ões) encontrada(s)</span>
+              <span className="ofx-preview-count">
+                {transactions.length} transação(ões) encontrada(s)
+                {verificando && <span className="ofx-preview-dup"> · verificando duplicadas...</span>}
+                {!verificando && qtdDuplicadas > 0 && (
+                  <span className="ofx-preview-dup"> · {qtdDuplicadas} já existe(m) nesta conta e foi(ram) desmarcada(s)</span>
+                )}
+              </span>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <label htmlFor="ofx-conta" style={{ fontSize: 13, color: 'var(--text-muted)' }}>Importar para</label>
                 <select id="ofx-conta" value={contaId} onChange={e => setContaId(Number(e.target.value))}>
@@ -225,7 +268,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                           type="checkbox"
                           checked={t.selected}
                           onChange={() => toggle(t._key)}
-                          aria-label={`Selecionar transação de ${fmt(t.valor)} em ${t.data.split('-').reverse().join('/')}${t.descricao ? ` — ${t.descricao}` : ''}`}
+                          aria-label={`Selecionar transação de ${fmt(t.valor)} em ${t.data.split('-').reverse().join('/')}${t.descricao ? ` — ${t.descricao}` : ''}${t._duplicada ? ' (já existe nesta conta)' : ''}`}
                         />
                       </td>
                       <td>
@@ -240,7 +283,17 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                         </button>
                       </td>
                       <td className="ofx-date">{t.data.split('-').reverse().join('/')}</td>
-                      <td className="ofx-desc" title={t.descricao}>{t.descricao}</td>
+                      <td className="ofx-desc" title={t.descricao}>
+                        {t._duplicada && (
+                          <span
+                            className="ofx-badge ofx-badge--existente"
+                            title={`Já existe nesta conta uma transação com a mesma data, tipo e valor${t._duplicada.descricao ? `: "${t._duplicada.descricao}"` : ''}. Marque a linha se for outra transação.`}
+                          >
+                            Já existe
+                          </span>
+                        )}
+                        {t.descricao}
+                      </td>
                       <td>
                         <select className="ofx-cat-select" value={t.categoria} onChange={e => setcat(t._key, e.target.value)}>
                           {todasCategorias.map(c => <option key={c} value={c}>{c}</option>)}

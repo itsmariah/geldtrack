@@ -14,6 +14,7 @@ const { buildTransactionDiff } = require('../utils/buildTransactionDiff');
 const { notifyOrcamentoEstouradoSeNecessario } = require('../utils/notifyOrcamentoEstourado');
 const { reorderDia } = require('../utils/reorderDia');
 const { proximaOrdemDoDia } = require('../utils/proximaOrdemDoDia');
+const { marcarDuplicadas } = require('../utils/marcarDuplicadas');
 
 // Fire-and-forget (mesmo padrão do e-mail de reset de senha em auth.js): a resposta da
 // rota não deve esperar o envio de e-mail, e uma falha aqui não pode derrubar a requisição.
@@ -153,6 +154,39 @@ router.post('/bulk', bulkImportLimiter, async (req, res) => {
     res.status(201).json({ count: created.count });
   } catch (err) {
     res.status(500).json({ error: 'Erro ao importar transações' });
+  }
+});
+
+// Antes de importar: quais linhas do extrato já existem na conta escolhida (mesma data,
+// tipo e valor — ver utils/marcarDuplicadas.js). Só leitura; a prévia usa o resultado pra
+// marcar e desmarcar essas linhas. Fica no limite geral (não no bulkImportLimiter), porque
+// trocar a conta na prévia refaz a verificação.
+router.post('/bulk/verificar', async (req, res) => {
+  try {
+    const { transactions, contaId } = req.body;
+    if (!Array.isArray(transactions) || transactions.length === 0) {
+      return res.status(400).json({ error: 'Lista de transações inválida' });
+    }
+    if (transactions.length > MAX_BULK_ITEMS) {
+      return res.status(400).json({ error: `Máximo de ${MAX_BULK_ITEMS} transações por importação` });
+    }
+    if (!(await contaPertenceAFamilia(req.familiaId, contaId))) {
+      return res.status(400).json({ error: 'Conta inválida' });
+    }
+
+    const novas = transactions.map(t => ({ data: String(t?.data || ''), tipo: t?.tipo, valor: Number(t?.valor) }));
+    const datas = [...new Set(novas.map(t => t.data).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))];
+    if (datas.length === 0) return res.json({ duplicadas: [] });
+
+    const existentes = await prisma.transacao.findMany({
+      where: { familiaId: req.familiaId, contaId: Number(contaId), data: { in: datas } },
+      select: { data: true, tipo: true, valor: true, descricao: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    res.json({ duplicadas: marcarDuplicadas(novas, existentes) });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao verificar transações já existentes' });
   }
 });
 
