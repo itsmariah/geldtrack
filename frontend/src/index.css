@@ -1411,44 +1411,118 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 /* ── OFX IMPORT ── */
 .modal-wide { max-width: 780px !important; }
 
+/* ── IMPORTAR EXTRATO (OFXImportModal) ── */
+.ofx-titulo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ofx-etapas { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+.ofx-etapa { display: flex; align-items: center; gap: 6px; }
+.ofx-etapa:not(:last-child)::after { content: ''; width: 18px; height: 1px; background: var(--border); margin-left: 2px; }
+.ofx-etapa-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--border); font-size: 10px; font-weight: 700;
+}
+.ofx-etapa--atual { color: var(--text); font-weight: 600; }
+.ofx-etapa--atual .ofx-etapa-num { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ofx-etapa--feita .ofx-etapa-num { background: rgba(34,197,94,0.15); border-color: transparent; color: var(--green); }
+
 .ofx-dropzone {
   border: 2px dashed var(--border);
   border-radius: var(--radius);
-  padding: 48px 24px;
+  padding: 44px 24px;
   text-align: center;
   cursor: pointer;
   transition: border-color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
-  margin: 8px 0 16px;
 }
 .ofx-dropzone:hover,
 .ofx-dropzone--active { border-color: var(--primary); background: rgba(99,102,241,0.05); }
-.ofx-dropzone-icon { font-size: 40px; margin-bottom: 12px; }
+.ofx-dropzone:focus-visible { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+.ofx-dropzone--lendo { cursor: progress; border-style: solid; }
+.ofx-dropzone-icon { color: var(--primary-light); margin-bottom: 12px; }
 .ofx-dropzone-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
 .ofx-dropzone-sub { font-size: 13px; color: var(--text-muted); }
-.ofx-hint { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+.ofx-dropzone-link { color: var(--primary-light); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ofx-hint { font-size: 12px; color: var(--text-muted); line-height: 1.6; margin: 12px 0 0; }
 
-.ofx-preview-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+.ofx-formatos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.ofx-formato {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 13px; color: var(--text-muted); line-height: 1.5;
 }
-.ofx-preview-count { font-size: 14px; color: var(--text-muted); }
+.ofx-formato strong { color: var(--text); }
+.ofx-formato-tag {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 3px 6px; border-radius: 4px;
+  background: rgba(34,197,94,0.15); color: var(--green);
+}
+.ofx-formato-tag--pdf { background: rgba(234,179,8,0.18); color: var(--alert-warning-fg); }
+
+.ofx-senha-box { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-muted); }
+.ofx-senha-box svg { flex-shrink: 0; color: var(--primary-light); margin-top: 2px; }
+.ofx-senha-box p { margin: 0; line-height: 1.5; }
+
+.ofx-link { background: none; border: none; padding: 0; color: var(--primary-light); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ofx-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
+
+.ofx-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.ofx-arquivo { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.ofx-arquivo-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; color: var(--text); }
+.ofx-conta { display: flex; align-items: center; gap: 8px; }
+.ofx-conta label { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.ofx-conta .filter-select { min-width: 170px; }
+
+.ofx-aviso-pdf {
+  margin-bottom: 12px; border-radius: var(--radius-sm);
+  background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.35);
+  color: var(--alert-warning-fg); font-size: 13px;
+}
+.ofx-aviso-pdf summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; list-style: none; }
+.ofx-aviso-pdf summary::-webkit-details-marker { display: none; }
+.ofx-aviso-pdf summary svg { flex-shrink: 0; }
+.ofx-aviso-pdf summary span:first-of-type { flex: 1; }
+.ofx-aviso-mais { font-size: 12px; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ofx-aviso-pdf[open] .ofx-aviso-mais { display: none; }
+.ofx-aviso-pdf p { margin: 0; padding: 0 12px 12px 36px; line-height: 1.6; }
+
+.ofx-dup-aviso { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--alert-warning-fg); margin-bottom: 10px; }
+
+.ofx-filtros { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ofx-busca {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 180px; max-width: 260px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 0 10px; color: var(--text-muted);
+}
+.ofx-busca:focus-within { border-color: var(--primary); box-shadow: var(--focus-ring); }
+.ofx-busca input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font: inherit; font-size: 13px; padding: 7px 0; }
+.ofx-chips { margin-bottom: 0; }
+.ofx-chips .chip { padding: 5px 10px; font-size: 12px; }
+.ofx-chip-count { opacity: 0.7; margin-left: 2px; font-variant-numeric: tabular-nums; }
+
+.ofx-lote {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 8px 12px; background: var(--bg3);
+  border: 1px solid var(--border); border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-size: 13px;
+}
+.ofx-lote-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+.ofx-lote-check input { width: 16px; height: 16px; cursor: pointer; }
+.ofx-lote-status { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); flex: 1; font-variant-numeric: tabular-nums; }
+.ofx-lote .ofx-lote-cat { min-width: 0; width: auto; padding: 5px 10px; font-size: 12px; }
 
 .ofx-table-wrap {
-  max-height: 360px;
-  overflow-y: auto;
-  overflow-x: auto;
+  max-height: min(46vh, 420px);
+  overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   margin-bottom: 12px;
 }
-/* min-width evita que as colunas espremam até ficar ilegíveis em telas pequenas —
-   em vez disso, a tabela rola horizontalmente dentro do .ofx-table-wrap. */
-.ofx-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
-.ofx-table thead { position: sticky; top: 0; background: var(--bg3); z-index: 1; }
+/* min-width evita que as colunas espremam até ficar ilegíveis — no celular a tabela vira
+   uma lista de cartões (ver @media max-width: 600px). */
+.ofx-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13px; }
+.ofx-table thead { position: sticky; top: 0; background: var(--bg2); z-index: 1; }
 .ofx-table th {
-  padding: 10px 12px;
+  padding: 8px 12px;
   text-align: left;
   font-weight: 600;
   color: var(--text-muted);
@@ -1456,15 +1530,21 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
+.ofx-table th svg { vertical-align: -1px; margin-left: 2px; }
 .ofx-table td {
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 .ofx-table tbody tr:last-child td { border-bottom: none; }
 .ofx-table tbody tr:hover { background: var(--hover-overlay); }
-.ofx-row--unselected { opacity: 0.35; }
+.ofx-col-check { width: 36px; }
+.ofx-col-check input { width: 16px; height: 16px; cursor: pointer; }
+.ofx-row--unselected td:not(.ofx-col-check) { opacity: 0.4; }
+.ofx-row--existente { box-shadow: inset 3px 0 0 rgba(234,179,8,0.6); }
+.ofx-vazio { text-align: center; padding: 28px 16px; margin: 0; font-size: 13px; color: var(--text-muted); }
 
 .ofx-badge {
   display: inline-block;
@@ -1477,14 +1557,14 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 .ofx-badge--receita { background: rgba(34,197,94,0.15); color: var(--green); }
 .ofx-badge--despesa { background: rgba(239,68,68,0.15); color: var(--red); }
 button.ofx-badge { border: none; font-family: inherit; cursor: pointer; }
-.ofx-conferido { margin-top: 12px; font-size: 13px; }
-.ofx-badge--existente { background: rgba(234,179,8,0.18); color: var(--alert-warning-fg); margin-right: 6px; cursor: help; }
-.ofx-preview-dup { font-weight: 400; color: var(--alert-warning-fg); }
 button.ofx-badge:hover { filter: brightness(1.15); }
-button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+button.ofx-badge:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ofx-badge--existente { background: rgba(234,179,8,0.18); color: var(--alert-warning-fg); margin-bottom: 3px; cursor: help; }
+.ofx-conferido { margin: 4px 0 0; font-size: 13px; }
 
-.ofx-date { white-space: nowrap; color: var(--text-muted); font-size: 12px; }
-.ofx-desc { min-width: 180px; max-width: 240px; }
+.ofx-date { white-space: nowrap; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ofx-desc { min-width: 190px; max-width: 250px; }
+.ofx-desc-edit { position: relative; display: block; }
 /* Parece texto até passar o mouse/focar — a tabela continua limpa, mas dá pra renomear na hora */
 .ofx-desc-input {
   width: 100%;
@@ -1492,14 +1572,15 @@ button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor);
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
   color: var(--text);
-  padding: 4px 6px;
+  padding: 4px 22px 4px 6px;
   margin-left: -6px;
   font: inherit;
   text-overflow: ellipsis;
 }
 .ofx-desc-input:hover { border-color: var(--border); background: var(--bg3); }
 .ofx-desc-input:focus { outline: none; border-color: var(--primary); background: var(--bg3); box-shadow: var(--focus-ring); }
-.ofx-dica { font-size: 12px; color: var(--text-muted); margin: 0 0 8px; }
+.ofx-desc-lapis { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out); }
+.ofx-table tr:hover .ofx-desc-lapis, .ofx-desc-input:focus + .ofx-desc-lapis { opacity: 0.8; }
 .ofx-desc-original {
   display: block;
   font-size: 11px;
@@ -1509,7 +1590,7 @@ button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor);
   text-overflow: ellipsis;
   margin-top: 2px;
 }
-.ofx-amount { font-weight: 600; text-align: right; white-space: nowrap; }
+.ofx-amount { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ofx-amount--receita { color: var(--green); }
 .ofx-amount--despesa { color: var(--red); }
 
@@ -1537,22 +1618,20 @@ button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor);
 }
 .ofx-cat-custom:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
 
-.ofx-summary {
-  display: flex;
-  gap: 16px;
-  padding: 10px 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.ofx-summary-item.positive { color: var(--green); }
-.ofx-summary-item.negative { color: var(--red); }
+.ofx-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.ofx-resumo-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg3); }
+.ofx-resumo-item span { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ofx-resumo-item strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.ofx-resumo .positive { color: var(--green); }
+.ofx-resumo .negative { color: var(--red); }
 
-.ofx-footer-info { font-size: 13px; color: var(--text-muted); flex: 1; align-self: center; }
+.ofx-footer-info { font-size: 13px; color: var(--text-muted); flex: 1; align-self: center; font-variant-numeric: tabular-nums; }
 
-.ofx-done { text-align: center; padding: 32px 16px; }
-.ofx-done-icon { font-size: 52px; margin-bottom: 16px; }
+.ofx-done { text-align: center; padding: 24px 16px 8px; }
+.ofx-done-icon { color: var(--green); margin-bottom: 16px; }
 .ofx-done-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
-.ofx-done-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+.ofx-done-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; min-height: 1em; }
+.ofx-done-acoes { justify-content: center; gap: 12px; }
 
 /* ── SCROLLBAR ── */
 ::-webkit-scrollbar { width: 6px; }
@@ -1715,6 +1794,44 @@ button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor);
   .modal-header { margin-bottom: 16px; }
   .modal-footer .btn { flex: 1; justify-content: center; }
   .ofx-dropzone { padding: 32px 16px; }
+  .ofx-formatos { grid-template-columns: 1fr; }
+  .ofx-etapa:not(:last-child)::after { width: 10px; }
+  .ofx-arquivo-nome { max-width: 150px; }
+  .ofx-conta { width: 100%; }
+  .ofx-conta .filter-select { flex: 1; }
+  .ofx-busca { max-width: none; flex-basis: 100%; }
+  .ofx-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ofx-chips .chip { flex-shrink: 0; }
+  .ofx-lote-cat { width: 100% !important; }
+  .ofx-resumo-item { padding: 6px 8px; }
+  .ofx-resumo-item strong { font-size: 13px; }
+
+  /* No celular a tabela vira lista de cartões: o modal (bottom sheet) já rola, então a
+     tabela não precisa de rolagem própria nem de largura mínima. */
+  .ofx-table-wrap { max-height: none; overflow: visible; }
+  .ofx-table, .ofx-table tbody { display: block; width: 100%; min-width: 0; }
+  .ofx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ofx-table tbody tr {
+    display: grid;
+    grid-template-columns: 28px auto 1fr auto;
+    grid-template-areas:
+      "check desc desc valor"
+      "check tipo data data"
+      "check cat  cat  cat";
+    gap: 6px 8px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ofx-table tbody tr:last-child { border-bottom: none; }
+  .ofx-table tbody tr td { padding: 0; border: none; min-width: 0; max-width: none; }
+  .ofx-col-check { grid-area: check; padding-top: 4px !important; }
+  .ofx-col-desc { grid-area: desc; }
+  .ofx-col-valor { grid-area: valor; align-self: start; padding-top: 4px !important; }
+  .ofx-col-tipo { grid-area: tipo; }
+  .ofx-col-data { grid-area: data; align-self: center; }
+  .ofx-col-cat { grid-area: cat; }
+  .ofx-desc-lapis { opacity: 0.6; }
+  .ofx-cat-select, .ofx-cat-custom { padding: 7px 8px; font-size: 13px; }
 
   .toast-region { left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); justify-content: center; }
   .toast { min-width: 0; width: 100%; max-width: none; }
