@@ -87,6 +87,9 @@ model ApelidoDescricao {
   chave     String
   descricao String
   categoria String?
+  // A descrição como veio no extrato da última vez que o nome foi salvo — só pra exibir na
+  // lista do perfil ("no extrato: ..."), já que a chave normalizada é ruim de ler.
+  textoExtrato String?
   updatedAt DateTime @default(now()) @updatedAt
   familia   Familia  @relation(fields: [familiaId], references: [id], onDelete: Cascade)
 

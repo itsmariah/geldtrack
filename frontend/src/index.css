@@ -861,6 +861,24 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 .excluir-conta-lista { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding-left: 20px; color: var(--text-muted); font-size: 14px; }
 .excluir-conta-aviso { font-weight: 600; color: var(--red); font-size: 14px; margin-bottom: 20px; }
 .profile-danger-zone + .profile-danger-zone { margin-top: 16px; padding-top: 16px; }
+/* Nomes lembrados (NomesLembradosModal) */
+.nomes-lembrados-intro { margin: 0 0 16px; line-height: 1.5; }
+.nomes-lembrados-busca { max-width: none; margin-bottom: 10px; }
+.nomes-lembrados-contagem { font-size: 12px; font-weight: 600; color: var(--text-muted); margin: 0 0 6px; }
+.nomes-lembrados-vazio { font-size: 14px; color: var(--text-muted); padding: 16px 0; text-align: center; }
+.nomes-lembrados-lista { list-style: none; margin: 0; padding: 0; max-height: min(52vh, 460px); overflow-y: auto; border-top: 1px solid var(--border); }
+.nomes-lembrados-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.nomes-lembrados-campos { display: flex; align-items: center; gap: 8px; }
+.nomes-lembrados-nome { flex: 1; min-width: 0; background: none; border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 8px; margin-left: -8px; transition: border-color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out); }
+.nomes-lembrados-nome:hover { border-color: var(--border); }
+.nomes-lembrados-nome:focus { outline: none; border-color: var(--primary); background: var(--bg2); box-shadow: var(--focus-ring); }
+.nomes-lembrados-categoria { flex: 0 0 auto; max-width: 42%; }
+.nomes-lembrados-origem { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  /* Nome e lixeira na primeira linha, categoria embaixo ocupando a largura toda. */
+  .nomes-lembrados-campos { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .nomes-lembrados-categoria { grid-column: 1 / -1; grid-row: 2; max-width: none; width: 100%; }
+}
 .limpar-dados-carregando { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 14px; padding: 12px 0; }
 .limpar-dados-opcoes { border: none; padding: 0; }
 .limpar-dados-opcoes .checkbox-row { margin-bottom: 0; padding: 7px 0; }

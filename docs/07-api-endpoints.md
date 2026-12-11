@@ -2123,24 +2123,24 @@ Lista os nomes lembrados da família (até 5000, os mais recentes primeiro).
 
 **Resposta 200 OK:**
 ```json
-[{ "chave": "transferencia pix enviada renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia" }]
+[{ "chave": "transferencia pix enviada renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia", "textoExtrato": "Transferência Pix enviada Renilde Barros E Silva" }]
 ```
 
 ### PUT /apelidos 🔒
 
-Grava (cria ou atualiza) e remove nomes de uma vez. A prévia chama depois de importar, com o que foi renomeado e o que voltou ao texto do extrato. Mesma chave repetida em `salvar`: vale a última.
+Grava (cria ou atualiza) e remove nomes de uma vez. A prévia chama depois de importar, com o que foi renomeado e o que voltou ao texto do extrato; a lista "Nomes lembrados" do perfil chama pra renomear, trocar a categoria ou esquecer um nome. Mesma chave repetida em `salvar`: vale a última. `textoExtrato` é opcional: quando não vem (edição pelo perfil), o que já estava gravado é mantido.
 
 **Body:**
 ```json
 {
-  "salvar": [{ "chave": "renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia" }],
+  "salvar": [{ "chave": "renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia", "textoExtrato": "Renilde Barros E Silva" }],
   "remover": ["manaira"]
 }
 ```
 
 **Resposta 200 OK:** `{ "salvos": 1, "removidos": 1 }`
 
-**Erros:** `400` com lote vazio, mais de 500 itens, chave fora do formato normalizado, descrição vazia ou com mais de 200 caracteres, ou categoria vazia.
+**Erros:** `400` com lote vazio, mais de 500 itens, chave fora do formato normalizado, descrição vazia ou com mais de 200 caracteres, categoria vazia, ou `textoExtrato` vazio ou com mais de 300 caracteres.
 
 ---
 

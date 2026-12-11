@@ -7,6 +7,7 @@ import PasswordInput from './PasswordInput'
 import FotoPicker from './FotoPicker'
 import ExcluirContaModal from './ExcluirContaModal'
 import LimparDadosModal from './LimparDadosModal'
+import NomesLembradosModal from './NomesLembradosModal'
 import { Loader2, X } from 'lucide-react'
 
 export default function ProfileModal({ onClose }) {
@@ -20,6 +21,7 @@ export default function ProfileModal({ onClose }) {
   const [loading, setLoading] = useState(false)
   const [excluindoConta, setExcluindoConta] = useState(false)
   const [limpandoDados, setLimpandoDados] = useState(false)
+  const [vendoNomes, setVendoNomes] = useState(false)
   const ehDono = user?.familia?.papel === 'dono'
   // Trocar e-mail ou senha exige a senha atual (o backend recusa sem ela).
   const pedeSenhaAtual = Boolean(form.senha) || form.email !== user?.email
@@ -65,6 +67,7 @@ export default function ProfileModal({ onClose }) {
   }
 
   if (excluindoConta) return <ExcluirContaModal onClose={() => setExcluindoConta(false)} />
+  if (vendoNomes) return <NomesLembradosModal onClose={() => setVendoNomes(false)} />
   if (limpandoDados) return <LimparDadosModal onClose={() => setLimpandoDados(false)} onConcluido={onClose} />
 
   return (
@@ -163,6 +166,16 @@ export default function ProfileModal({ onClose }) {
             </button>
           </div>
         </form>
+
+        <div className="profile-danger-zone">
+          <div>
+            <strong>Nomes lembrados</strong>
+            <span className="form-hint">Os nomes que você trocou na importação de extrato e que o app aplica sozinho nas próximas.</span>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setVendoNomes(true)}>
+            Ver nomes
+          </button>
+        </div>
 
         <div className="profile-danger-zone">
           <div>

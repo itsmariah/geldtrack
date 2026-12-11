@@ -27,7 +27,7 @@ router.get('/', async (req, res) => {
   try {
     const apelidos = await prisma.apelidoDescricao.findMany({
       where: { familiaId: req.familiaId },
-      select: { chave: true, descricao: true, categoria: true },
+      select: { chave: true, descricao: true, categoria: true, textoExtrato: true },
       orderBy: { updatedAt: 'desc' },
       take: MAX_LISTAGEM,
     });
@@ -37,7 +37,8 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Grava (cria ou atualiza) e remove apelidos de uma vez — chamado depois de uma importação.
+// Grava (cria ou atualiza) e remove apelidos de uma vez — chamado depois de uma importação
+// e pela lista de nomes lembrados no perfil (editar = salvar com a mesma chave).
 router.put('/', async (req, res) => {
   try {
     const erro = validateApelidosInput(req.body);
@@ -50,6 +51,8 @@ router.put('/', async (req, res) => {
     await prisma.$transaction([
       ...[...porChave.values()].map(a => {
         const dados = { descricao: a.descricao.trim(), categoria: a.categoria?.trim() || null };
+        // Editar pelo perfil não manda o texto do extrato: mantém o que já estava gravado.
+        if (a.textoExtrato) dados.textoExtrato = a.textoExtrato.trim();
         return prisma.apelidoDescricao.upsert({
           where: { familiaId_chave: { familiaId: req.familiaId, chave: a.chave } },
           create: { familiaId: req.familiaId, chave: a.chave, ...dados },

@@ -51,8 +51,8 @@ describe('mudancasDeApelidos', () => {
       tx('Padaria'),
     ])
     expect(salvar).toEqual([
-      { chave: 'renilde barros e silva', descricao: 'Diarista', categoria: 'Moradia' },
-      { chave: 'drive pagamento super', descricao: 'Mercado', categoria: null },
+      { chave: 'renilde barros e silva', descricao: 'Diarista', categoria: 'Moradia', textoExtrato: 'Renilde Barros E Silva' },
+      { chave: 'drive pagamento super', descricao: 'Mercado', categoria: null, textoExtrato: 'drive Pagamento Super' },
     ])
     expect(remover).toEqual([])
   })
@@ -68,7 +68,7 @@ describe('mudancasDeApelidos', () => {
   it('não regrava apelido aplicado e mantido igual, mas regrava se o nome ou a categoria mudar', () => {
     const lembrado = { _descricaoOriginal: 'Renilde Barros', _apelido: { descricao: 'Diarista', categoria: 'Moradia' }, _catTocada: true, categoria: 'Moradia' }
     expect(mudancasDeApelidos([tx('Diarista', lembrado)]).salvar).toEqual([])
-    expect(mudancasDeApelidos([tx('Faxina', lembrado)]).salvar).toEqual([{ chave: 'renilde barros', descricao: 'Faxina', categoria: 'Moradia' }])
+    expect(mudancasDeApelidos([tx('Faxina', lembrado)]).salvar).toEqual([{ chave: 'renilde barros', descricao: 'Faxina', categoria: 'Moradia', textoExtrato: 'Renilde Barros' }])
     expect(mudancasDeApelidos([tx('Diarista', { ...lembrado, categoria: 'Outros' })]).salvar).toHaveLength(1)
   })
 

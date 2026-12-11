@@ -27,6 +27,12 @@ describe('validateApelidosInput', () => {
     expect(validateApelidosInput({ salvar: [{ chave: 'a', descricao: 'ok', categoria: '' }] })).toBe('Categoria inválida');
   });
 
+  it('aceita texto do extrato opcional e recusa vazio ou longo demais', () => {
+    expect(validateApelidosInput({ salvar: [{ chave: 'a', descricao: 'ok', textoExtrato: 'PIX * A' }] })).toBeNull();
+    expect(validateApelidosInput({ salvar: [{ chave: 'a', descricao: 'ok', textoExtrato: ' ' }] })).toBe('Texto do extrato inválido');
+    expect(validateApelidosInput({ salvar: [{ chave: 'a', descricao: 'ok', textoExtrato: 'x'.repeat(301) }] })).toBe('Texto do extrato inválido');
+  });
+
   it('limita o tamanho do lote', () => {
     const remover = Array.from({ length: 501 }, () => 'a');
     expect(validateApelidosInput({ remover })).toMatch(/Máximo/);

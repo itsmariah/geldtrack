@@ -51,7 +51,8 @@ export function mudancasDeApelidos(transacoes, resolveCategoria = t => t.categor
     if (nome && nome !== original.trim()) {
       const categoria = t._catTocada ? resolveCategoria(t) : null
       const igualAoLembrado = t._apelido && t._apelido.descricao === nome && t._apelido.categoria === categoria
-      if (!igualAoLembrado) salvar.push({ chave, descricao: nome, categoria })
+      // textoExtrato: o texto como veio no extrato, só pra lista de nomes lembrados no perfil.
+      if (!igualAoLembrado) salvar.push({ chave, descricao: nome, categoria, textoExtrato: original.trim().slice(0, 300) })
     } else if (t._apelido) {
       remover.push(chave)
     }

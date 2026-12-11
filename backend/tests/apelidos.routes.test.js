@@ -56,6 +56,15 @@ describe('PUT /api/apelidos', () => {
     expect(deleteSpy.mock.calls[0][0]).toEqual({ where: { familiaId: 1, chave: { in: ['manaira'] } } });
   });
 
+  it('grava o texto do extrato quando vem, e não apaga o gravado quando não vem (edição pelo perfil)', async () => {
+    const upsertSpy = vi.spyOn(prisma.apelidoDescricao, 'upsert').mockReturnValue({});
+    vi.spyOn(prisma, '$transaction').mockResolvedValue([]);
+    await request(app).put('/api/apelidos').set('Authorization', `Bearer ${token}`)
+      .send({ salvar: [{ chave: 'manaira', descricao: 'Restaurante', textoExtrato: ' MANAIRA LTDA ' }, { chave: 'uber', descricao: 'Uber' }] });
+    expect(upsertSpy.mock.calls[0][0].update).toEqual({ descricao: 'Restaurante', categoria: null, textoExtrato: 'MANAIRA LTDA' });
+    expect(upsertSpy.mock.calls[1][0].update).toEqual({ descricao: 'Uber', categoria: null });
+  });
+
   it('recusa entrada inválida (400) sem gravar', async () => {
     const txSpy = vi.spyOn(prisma, '$transaction');
     const res = await request(app).put('/api/apelidos').set('Authorization', `Bearer ${token}`).send({ salvar: [{ chave: 'Com Maiúscula', descricao: 'x' }] });

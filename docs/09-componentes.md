@@ -510,6 +510,19 @@ if (Object.keys(payload).length === 0) {
 }
 ```
 
+Embaixo do formulário, a linha **Nomes lembrados** ("Ver nomes") abre o `NomesLembradosModal`, seguida de "Limpar dados" e "Excluir conta".
+
+---
+
+### NomesLembradosModal.jsx
+
+**O que faz:** Lista os nomes que a família trocou na importação de extrato (`GET /apelidos` — ver `utils/apelidos.js`), os mais recentes primeiro, cada um com o texto original ("no extrato: ...", ou a chave normalizada nos nomes gravados antes da coluna `textoExtrato`). Dá pra:
+- **renomear** direto no campo (grava ao sair do campo ou com Enter; Esc desfaz sem fechar o modal);
+- **trocar a categoria** ("Sem categoria" para não aplicar nenhuma; categoria que foi excluída aparece como "(excluída)" — a importação já a ignora);
+- **esquecer** o nome pela lixeira: some da lista na hora e só é apagado no servidor quando o toast com "Desfazer" expira.
+
+Editar é um `PUT /apelidos` com a mesma chave; a lista muda na hora e volta ao que era se o servidor recusar. Com mais de 5 nomes aparece uma busca (nome, texto do extrato ou categoria). Sem nenhum nome, explica como criar um.
+
 ---
 
 ### charts/ExpensePieChart.jsx
