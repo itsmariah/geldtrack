@@ -29,6 +29,9 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const [dragging, setDragging]       = useState(false)
   const [lendo, setLendo]             = useState(false)
   const [origem, setOrigem]           = useState(null) // 'ofx' | 'pdf'
+  // PDF é lido por heurística: só libera a importação depois que a pessoa confirma que conferiu.
+  const [conferido, setConferido]     = useState(false)
+  const precisaConferir = origem === 'pdf'
   const [pdfProtegido, setPdfProtegido] = useState(null) // arquivo aguardando a senha
   const [senhaPdf, setSenhaPdf]       = useState('')
   const inputRef = useRef(null)
@@ -51,6 +54,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
       }
       setPdfProtegido(null)
       setSenhaPdf('')
+      setConferido(false)
       setTransactions(txs)
       setStep('preview')
     } catch (err) {
@@ -86,6 +90,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const handleImport = async () => {
     const toImport = transactions.filter(t => t.selected)
     if (!toImport.length) { setError('Selecione ao menos uma transação.'); return }
+    if (precisaConferir && !conferido) { setError('Confirme que conferiu as transações antes de importar.'); return }
     setImporting(true)
     setError('')
     try {
@@ -264,10 +269,22 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
               <span className="ofx-summary-item negative">↓ <span className="money">{fmt(totalDespesas)}</span></span>
             </div>
 
+            {precisaConferir && (
+              <label className="checkbox-row ofx-conferido">
+                <input type="checkbox" checked={conferido} onChange={e => setConferido(e.target.checked)} />
+                Conferi as transações: datas, valores e se cada uma é receita ou despesa estão corretos.
+              </label>
+            )}
+
             <div className="modal-footer">
               <span className="ofx-footer-info">{selected.length} de {transactions.length} selecionada(s)</span>
               <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
-              <button className="btn btn-primary" onClick={handleImport} disabled={importing || !selected.length}>
+              <button
+                className="btn btn-primary"
+                onClick={handleImport}
+                disabled={importing || !selected.length || (precisaConferir && !conferido)}
+                title={precisaConferir && !conferido ? 'Marque "Conferi as transações" para importar' : undefined}
+              >
                 {importing && <Loader2 size={16} className="icon-spin" aria-hidden="true" />}
                 {importing ? 'Importando...' : `Importar ${selected.length} transação(ões)`}
               </button>

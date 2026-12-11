@@ -1477,6 +1477,7 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 .ofx-badge--receita { background: rgba(34,197,94,0.15); color: var(--green); }
 .ofx-badge--despesa { background: rgba(239,68,68,0.15); color: var(--red); }
 button.ofx-badge { border: none; font-family: inherit; cursor: pointer; }
+.ofx-conferido { margin-top: 12px; font-size: 13px; }
 button.ofx-badge:hover { filter: brightness(1.15); }
 button.ofx-badge:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
 
