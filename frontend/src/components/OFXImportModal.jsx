@@ -170,7 +170,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
             </div>
             <p className="ofx-hint">
               Prefira OFX quando o banco oferecer: a leitura é exata. Se o banco só exporta PDF (como o Mercado Pago), envie o PDF.
-              Ele é lido aqui no seu aparelho e você confere tudo antes de importar.
+              Ele é lido aqui no seu aparelho, mas a leitura é aproximada e pode ter imprecisões: você confere tudo antes de importar.
             </p>
           </>
         )}
@@ -179,8 +179,13 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
         {step === 'preview' && (
           <>
             {origem === 'pdf' && (
-              <Alert type="info">
-                Extrato lido de PDF: confira datas, valores e se cada linha é entrada ou saída (clique no tipo para trocar) antes de importar.
+              // PDF não tem formato padrão entre bancos: a leitura é por heurística (ver
+              // utils/extratoTexto.js) e pode errar — por isso o aviso é "warning", não "info".
+              <Alert type="warning">
+                <strong>A leitura de PDF pode ter imprecisões.</strong> Cada banco monta o extrato de um jeito, então algumas
+                transações podem ter ficado de fora, vir com valor, data ou descrição incompletos, ou com entrada e saída
+                trocadas. Confira cada linha antes de importar: clique no tipo para trocar entre receita e despesa e
+                desmarque o que não for transação. Se o seu banco oferecer OFX, prefira esse formato.
               </Alert>
             )}
             <div className="ofx-preview-header">
