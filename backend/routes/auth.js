@@ -10,6 +10,7 @@ const { hashResetToken } = require('../utils/resetToken');
 const { gerarCodigoUnico } = require('../utils/gerarCodigoFamilia');
 const { chavesAoAtivar } = require('../utils/enviarResumos');
 const { excluirConta } = require('../utils/excluirConta');
+const { normalizarEmail } = require('../utils/normalizarEmail');
 const pluggyClient = require('../utils/pluggyClient');
 
 const USER_FAMILIA_SELECT = {
@@ -89,7 +90,8 @@ const senhaAtualLimiter = rateLimit({
 // RF01 - Cadastro de usuário
 router.post('/register', registerLimiter, async (req, res) => {
   try {
-    const { nome, email, senha } = req.body;
+    const { nome, senha } = req.body;
+    const email = normalizarEmail(req.body.email);
     if (!nome || !email || !senha) {
       return res.status(400).json({ error: 'Preencha todos os campos' });
     }
@@ -134,7 +136,8 @@ router.post('/register', registerLimiter, async (req, res) => {
 // RF02 - Login
 router.post('/login', loginLimiter, async (req, res) => {
   try {
-    const { email, senha } = req.body;
+    const { senha } = req.body;
+    const email = normalizarEmail(req.body.email);
     if (!email || !senha) {
       return res.status(400).json({ error: 'Preencha e-mail e senha' });
     }
@@ -156,7 +159,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 // Esqueci minha senha — gera token e envia e-mail
 router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = normalizarEmail(req.body.email);
     if (!email) {
       return res.status(400).json({ error: 'Informe o e-mail' });
     }
@@ -240,7 +243,8 @@ router.get('/me', authMiddleware, async (req, res) => {
 // RF03 - Editar dados do usuário
 router.put('/profile', authMiddleware, senhaAtualLimiter, async (req, res) => {
   try {
-    const { nome, email, senha, senhaAtual, foto, resumoSemanal, resumoMensal } = req.body;
+    const { nome, senha, senhaAtual, foto, resumoSemanal, resumoMensal } = req.body;
+    const email = normalizarEmail(req.body.email);
     for (const flag of [resumoSemanal, resumoMensal]) {
       if (flag !== undefined && typeof flag !== 'boolean') {
         return res.status(400).json({ error: 'Preferência de resumo inválida' });

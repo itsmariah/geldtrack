@@ -47,6 +47,20 @@ describe('POST /api/auth/register', () => {
     expect(contaCreateSpy.mock.calls[0][0].data.familiaId).toBe(10);
   });
 
+  it('grava o e-mail em minúsculas e sem espaços, e procura o cadastro existente do mesmo jeito', async () => {
+    const findSpy = vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma.familia, 'findUnique').mockResolvedValue(null);
+    vi.spyOn(prisma.familia, 'create').mockResolvedValue({ id: 10, nome: 'Família de Ana', codigo: 'AB3F92' });
+    const createSpy = vi.spyOn(prisma.usuario, 'create').mockResolvedValue({ id: 1, nome: 'Ana', email: 'ana@example.com', foto: null, tokenVersion: 0, papelFamilia: 'dono' });
+    vi.spyOn(prisma.conta, 'create').mockResolvedValue({ id: 1 });
+
+    const res = await request(app).post('/api/auth/register').send({ nome: 'Ana', email: ' Ana@Example.COM ', senha: '123456' });
+
+    expect(res.status).toBe(201);
+    expect(findSpy.mock.calls[0][0]).toEqual({ where: { email: 'ana@example.com' } });
+    expect(createSpy.mock.calls[0][0].data.email).toBe('ana@example.com');
+  });
+
   it('rejeita e-mail já cadastrado (409)', async () => {
     vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ id: 1, email: 'ana@example.com' });
     const createSpy = vi.spyOn(prisma.usuario, 'create');
@@ -90,6 +104,25 @@ describe('POST /api/auth/login', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.token).toBeTruthy();
+  });
+
+  it('aceita o e-mail com maiúsculas e espaços (procura sempre em minúsculas)', async () => {
+    const hash = await bcrypt.hash('123456', 4);
+    const findSpy = vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({
+      id: 1, nome: 'Ana', email: 'ana@example.com', senha: hash, foto: null, tokenVersion: 0,
+    });
+
+    const res = await request(app).post('/api/auth/login').send({ email: '  ANA@Example.com', senha: '123456' });
+
+    expect(res.status).toBe(200);
+    expect(findSpy.mock.calls[0][0].where).toEqual({ email: 'ana@example.com' });
+  });
+
+  it('e-mail que não é texto é tratado como não informado (400), sem chegar ao banco', async () => {
+    const findSpy = vi.spyOn(prisma.usuario, 'findUnique');
+    const res = await request(app).post('/api/auth/login').send({ email: { contains: '@' }, senha: '123456' });
+    expect(res.status).toBe(400);
+    expect(findSpy).not.toHaveBeenCalled();
   });
 
   it('retorna 401 com senha incorreta', async () => {
@@ -209,6 +242,19 @@ describe('PUT /api/auth/profile', () => {
     expect(res.status).toBe(409);
   });
 
+  it('o mesmo e-mail com outras maiúsculas não conta como troca (não pede a senha atual)', async () => {
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'dono', email: 'ana@example.com', senha: 'hash' });
+    const findFirstSpy = vi.spyOn(prisma.usuario, 'findFirst').mockResolvedValue(null);
+    const updateSpy = vi.spyOn(prisma.usuario, 'update').mockResolvedValue({ id: 1, nome: 'Ana', email: 'ana@example.com', foto: null, tokenVersion: 0 });
+    const token = makeToken(1, 0);
+
+    const res = await request(app).put('/api/auth/profile').set('Authorization', `Bearer ${token}`).send({ email: 'Ana@Example.com' });
+
+    expect(res.status).toBe(200);
+    expect(findFirstSpy.mock.calls[0][0].where.email).toBe('ana@example.com');
+    expect(updateSpy.mock.calls[0][0].data.email).toBe('ana@example.com');
+  });
+
   it('trocar a senha sem informar a senha atual é recusado (400)', async () => {
     const updateSpy = vi.spyOn(prisma.usuario, 'update');
     const token = makeToken(1, 0);
@@ -263,6 +309,12 @@ describe('POST /api/auth/forgot-password', () => {
     expect(res.status).toBe(200);
     const savedHash = updateSpy.mock.calls[0][0].data.resetTokenHash;
     expect(savedHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('procura o cadastro pelo e-mail em minúsculas', async () => {
+    const findSpy = vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue(null);
+    await request(app).post('/api/auth/forgot-password').send({ email: 'Ana@Example.com ' });
+    expect(findSpy.mock.calls[0][0]).toEqual({ where: { email: 'ana@example.com' } });
   });
 
   it('responde com a mesma mensagem genérica mesmo se o e-mail não existir', async () => {

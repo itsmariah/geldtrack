@@ -64,7 +64,7 @@ datasource db {
 model Usuario {
   id         Int         @id @default(autoincrement())
   nome       String
-  email      String      @unique   // Não pode ter dois e-mails iguais
+  email      String      @unique   // Não pode ter dois e-mails iguais — sempre em minúsculas (utils/normalizarEmail.js)
   senha      String
   familiaId  Int
   familia    Familia     @relation(fields: [familiaId], references: [id], onDelete: Restrict)

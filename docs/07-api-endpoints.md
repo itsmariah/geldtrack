@@ -29,6 +29,8 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 ## 👤 Rotas de Autenticação
 
+> **E-mail sem diferença de maiúsculas:** cadastro, login, "esqueci minha senha" e troca de e-mail no perfil gravam e procuram o e-mail sem espaços nas pontas e em minúsculas (`utils/normalizarEmail.js`). `Ana@Gmail.com` e `ana@gmail.com` são a mesma conta. E-mail que não é texto conta como não informado.
+
 ### POST /auth/register
 
 Cadastra um novo usuário.
