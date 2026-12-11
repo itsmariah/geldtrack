@@ -270,7 +270,7 @@ export default function Dashboard() {
             {exporting ? <Loader2 size={16} className="icon-spin" aria-hidden="true" /> : <Download size={16} />} {exporting ? 'Exportando...' : 'Exportar CSV'}
           </button>
           <button className="btn btn-outline" onClick={() => setShowOFXModal(true)} disabled={contas.length === 0}>
-            <Upload size={16} /> Importar OFX
+            <Upload size={16} /> Importar extrato
           </button>
           <button className="btn btn-primary dashboard-new-btn" onClick={() => setShowModal(true)} disabled={contas.length === 0}>
             <Plus size={16} /> Nova transação

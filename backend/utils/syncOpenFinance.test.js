@@ -93,6 +93,30 @@ describe('sincronizarConexao', () => {
     expect(createContaSpy.mock.calls[0][0].data.tipo).toBe('cartao');
   });
 
+  it('no cartão, importa compra (amount positivo) como despesa e ancora o saldo na fatura como dívida', async () => {
+    vi.spyOn(prisma.conexaoBancaria, 'findUnique').mockResolvedValue({ id: 1, pluggyItemId: 'item-1', usuarioId: 7, ultimaSincronizacao: null, nomeConector: 'Nubank' });
+    vi.spyOn(pluggyClient, 'fetchItem').mockResolvedValue({ status: 'UPDATED' });
+    vi.spyOn(prisma.conexaoBancaria, 'update').mockResolvedValue({});
+    // Fatura em aberto de R$ 800 (Pluggy: positivo = quanto se deve)
+    vi.spyOn(pluggyClient, 'fetchAccounts').mockResolvedValue([{ id: 'acc-3', name: 'Cartão', type: 'CREDIT', balance: 800 }]);
+    vi.spyOn(prisma.conta, 'findUnique').mockResolvedValue(null);
+    const createContaSpy = vi.spyOn(prisma.conta, 'create').mockResolvedValue({ id: 44 });
+    vi.spyOn(pluggyClient, 'fetchAllTransactions').mockResolvedValue([
+      { id: 'tx-c1', amount: 300, category: 'Alimentação', description: 'Restaurante', date: '2026-08-01' }, // compra
+      { id: 'tx-c2', amount: -100, category: 'Outros', description: 'Estorno', date: '2026-08-02' },       // estorno
+    ]);
+    const createManySpy = vi.spyOn(prisma.transacao, 'createMany').mockResolvedValue({ count: 2 });
+
+    await sincronizarConexao(1);
+
+    const [compra, estorno] = createManySpy.mock.calls[0][0].data;
+    expect(compra).toMatchObject({ tipo: 'despesa', valor: 300 });
+    expect(estorno).toMatchObject({ tipo: 'receita', valor: 100 });
+    // saldo no app = -800; efeito das importadas = -300 + 100 = -200 -> saldoInicial = -600
+    // (e -600 + 100 - 300 = -800, a fatura real)
+    expect(createContaSpy.mock.calls[0][0].data.saldoInicial).toBe(-600);
+  });
+
   it('não recria a conta numa sincronização seguinte, e busca transações a partir da última sincronização', async () => {
     const ultimaSincronizacao = new Date('2026-08-15T00:00:00.000Z');
     vi.spyOn(prisma.conexaoBancaria, 'findUnique').mockResolvedValue({ id: 1, pluggyItemId: 'item-1', usuarioId: 7, ultimaSincronizacao, nomeConector: 'Pluggy Bank' });
@@ -109,7 +133,8 @@ describe('sincronizarConexao', () => {
     const result = await sincronizarConexao(1);
 
     expect(createContaSpy).not.toHaveBeenCalled();
-    expect(fetchTxSpy.mock.calls[0][1]).toEqual({ dateFrom: '2026-08-15' });
+    // Volta 7 dias antes da última sincronização, pra pegar lançamentos retroativos
+    expect(fetchTxSpy.mock.calls[0][1]).toEqual({ dateFrom: '2026-08-08' });
     expect(result.transacoesImportadas).toBe(1);
   });
 

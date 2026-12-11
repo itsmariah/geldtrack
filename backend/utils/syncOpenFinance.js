@@ -1,11 +1,17 @@
 const prisma = require('../database/db');
 const pluggyClient = require('./pluggyClient');
-const { mapPluggyTransaction } = require('./mapPluggyTransaction');
+const { mapPluggyTransaction, isContaCartao, valorNoSinalDoApp } = require('./mapPluggyTransaction');
 
 // Primeira sincronização de uma conta traz os últimos 90 dias — janela razoável pra
 // não trazer histórico demais de uma vez. Sincronizações seguintes só buscam desde a
 // última vez (ver uso de conexao.ultimaSincronizacao abaixo).
 const DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO = 90;
+
+// Nas sincronizações seguintes, volta alguns dias antes da última: o banco às vezes
+// publica uma transação com data retroativa (compra no cartão que só "cai" dias depois,
+// Pix agendado). Sem essa sobreposição ela ficaria de fora pra sempre. Não duplica nada —
+// pluggyTransactionId é único e o createMany usa skipDuplicates.
+const DIAS_SOBREPOSICAO = 7;
 
 function subtractDays(date, days) {
   return new Date(date.getTime() - days * 24 * 60 * 60 * 1000);
@@ -49,7 +55,10 @@ async function sincronizarConexao(conexaoId) {
     const primeiraSincronizacao = !conta;
     const dateFrom = primeiraSincronizacao
       ? subtractDays(new Date(), DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO)
-      : conexao.ultimaSincronizacao || subtractDays(new Date(), DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO);
+      : conexao.ultimaSincronizacao
+        ? subtractDays(new Date(conexao.ultimaSincronizacao), DIAS_SOBREPOSICAO)
+        : subtractDays(new Date(), DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO);
+    const cartao = isContaCartao(account);
 
     const transactions = extractList(
       await pluggyClient.fetchAllTransactions(account.id, { dateFrom: toDateOnlyStr(dateFrom) })
@@ -59,8 +68,10 @@ async function sincronizarConexao(conexaoId) {
       // saldoInicial é âncorado uma única vez, na criação: o saldo real reportado pela
       // Pluggy menos o efeito das transações que estamos importando agora — assim
       // saldoInicial + receitas - despesas bate com o saldo real da conta no banco.
-      const deltaImportado = transactions.reduce((soma, t) => soma + Number(t.amount), 0);
-      const tipoConta = String(account.type || '').toUpperCase().includes('CREDIT') ? 'cartao' : 'corrente';
+      // No cartão, o "balance" da Pluggy é a fatura em aberto (positivo = quanto se deve);
+      // no app isso é saldo negativo, por isso o sinal invertido.
+      const deltaImportado = transactions.reduce((soma, t) => soma + valorNoSinalDoApp(t.amount, { cartao }), 0);
+      const saldoReal = valorNoSinalDoApp(account.balance || 0, { cartao });
       conta = await prisma.conta.create({
         data: {
           usuarioId: conexao.usuarioId,
@@ -72,15 +83,15 @@ async function sincronizarConexao(conexaoId) {
           // Nubank sob "Nubank"). Só na criação — depois é do usuário, que pode renomear ou
           // limpar, e um novo sync não pode desfazer isso.
           instituicao: conexao.nomeConector || null,
-          tipo: tipoConta,
-          saldoInicial: Number(account.balance || 0) - deltaImportado,
+          tipo: cartao ? 'cartao' : 'corrente',
+          saldoInicial: saldoReal - deltaImportado,
         },
       });
     }
 
     if (transactions.length > 0) {
       const created = await prisma.transacao.createMany({
-        data: transactions.map(t => mapPluggyTransaction(t, { usuarioId: conexao.usuarioId, familiaId: conexao.familiaId, contaId: conta.id })),
+        data: transactions.map(t => mapPluggyTransaction(t, { usuarioId: conexao.usuarioId, familiaId: conexao.familiaId, contaId: conta.id }, { cartao })),
         skipDuplicates: true,
       });
       transacoesImportadas += created.count;
@@ -92,4 +103,4 @@ async function sincronizarConexao(conexaoId) {
   return { status: 'UPDATED', contasAtualizadas: accounts.length, transacoesImportadas };
 }
 
-module.exports = { sincronizarConexao, DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO, extractList };
+module.exports = { sincronizarConexao, DIAS_HISTORICO_PRIMEIRA_SINCRONIZACAO, DIAS_SOBREPOSICAO, extractList };

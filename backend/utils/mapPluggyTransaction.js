@@ -3,11 +3,23 @@ function toDateStr(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// Converte uma transação vinda da Pluggy pro formato de Transacao do app. A Pluggy
-// normaliza o sinal de "amount" (positivo = entrou dinheiro, negativo = saiu),
-// independente do tipo de conta (corrente ou cartão de crédito).
-function mapPluggyTransaction(pluggyTx, { usuarioId, familiaId, contaId }) {
-  const valor = Number(pluggyTx.amount);
+// Tipo de conta da Pluggy: BANK (corrente/poupança) ou CREDIT (cartão de crédito).
+function isContaCartao(account) {
+  return String(account?.type || '').toUpperCase().includes('CREDIT');
+}
+
+// Converte o "amount" da Pluggy pro sinal do app (positivo = entrou dinheiro, negativo =
+// saiu). Em conta corrente a Pluggy já usa essa convenção. Em cartão de crédito é o
+// contrário — o sinal segue a fatura: positivo é compra (aumenta o que se deve), negativo
+// é pagamento/estorno (ver docs.pluggy.ai, "Sign convention for credit card transactions").
+function valorNoSinalDoApp(amount, { cartao = false } = {}) {
+  const valor = Number(amount);
+  return cartao ? -valor : valor;
+}
+
+// Converte uma transação vinda da Pluggy pro formato de Transacao do app.
+function mapPluggyTransaction(pluggyTx, { usuarioId, familiaId, contaId }, { cartao = false } = {}) {
+  const valor = valorNoSinalDoApp(pluggyTx.amount, { cartao });
   return {
     usuarioId,
     familiaId,
@@ -21,4 +33,4 @@ function mapPluggyTransaction(pluggyTx, { usuarioId, familiaId, contaId }) {
   };
 }
 
-module.exports = { mapPluggyTransaction, toDateStr };
+module.exports = { mapPluggyTransaction, toDateStr, isContaCartao, valorNoSinalDoApp };

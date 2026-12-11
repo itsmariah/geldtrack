@@ -15,7 +15,7 @@ O **GeldTrack** é um sistema completo de gestão financeira pessoal e compartil
 Ele nasceu como um controle simples de entradas e saídas com dashboard e relatórios, e foi crescendo para cobrir o dia a dia financeiro de verdade:
 
 - **Organização do dinheiro** — múltiplas contas (corrente, cartão, dinheiro, investimento), agrupadas por instituição, em reais ou em moeda estrangeira (USD, EUR, GBP), com transferências entre elas, inclusive entre moedas diferentes.
-- **Entrada de dados sem atrito** — lançamento manual, importação de extratos OFX, sincronização automática com o banco via **Open Finance** e transações recorrentes que se lançam sozinhas todo mês.
+- **Entrada de dados sem atrito** — lançamento manual, importação de extratos OFX e PDF, sincronização automática com o banco via **Open Finance** e transações recorrentes que se lançam sozinhas todo mês.
 - **Planejamento** — orçamento mensal por categoria (com aviso por e-mail quando estoura), metas com aportes, eventos para acompanhar o custo de uma viagem e projeção do saldo até o fim do mês.
 - **Leitura dos números** — dashboard com insights automáticos, relatórios mensais com gráficos, exportação em CSV e PDF, e um resumo semanal/mensal enviado por e-mail.
 - **Dinheiro compartilhado** — modo família (uma carteira em comum, entrando por código) e grupos estilo Splitwise, com despesas em várias moedas, "quem deve quem", quitações e integração com o dashboard pessoal de cada membro.
@@ -43,7 +43,7 @@ Roda como **aplicação web**, como **app instalável no celular (PWA)** e como 
 - **Histórico de edição** (o que mudou, de qual valor para qual valor)
 - Vínculo opcional com um **evento**
 - **Exportação em CSV** respeitando os filtros ativos, incluindo valor/moeda originais e câmbio das transações convertidas
-- **Importação de extratos OFX** com preview e edição de categorias antes de confirmar
+- **Importação de extratos OFX e PDF** com preview e edição de categorias antes de confirmar
 
 ### Categorias
 - Categorias padrão separadas por tipo (receitas e despesas), com auto-categorização no OFX
@@ -1139,7 +1139,7 @@ Grupos (/grupos)
 | RF11 | Categorizar transações | ✅ |
 | RF12 | Relatório mensal | ✅ |
 | RF13 | Gráfico de gastos por categoria | ✅ |
-| RF14 | Importação de extrato OFX | ✅ |
+| RF14 | Importação de extrato OFX e PDF | ✅ |
 | RF15 | Filtros na página de relatórios | ✅ |
 | RF16 | Gráfico de fontes de renda | ✅ |
 | RF17 | Versão desktop (Electron) | ✅ |

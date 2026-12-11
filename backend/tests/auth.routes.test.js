@@ -209,7 +209,35 @@ describe('PUT /api/auth/profile', () => {
     expect(res.status).toBe(409);
   });
 
+  it('trocar a senha sem informar a senha atual é recusado (400)', async () => {
+    const updateSpy = vi.spyOn(prisma.usuario, 'update');
+    const token = makeToken(1, 0);
+
+    const res = await request(app).put('/api/auth/profile').set('Authorization', `Bearer ${token}`).send({ senha: 'novaSenha123' });
+
+    expect(res.status).toBe(400);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('trocar o e-mail com a senha atual errada é recusado (403, não desloga)', async () => {
+    const senha = await bcrypt.hash('senhaCerta', 4);
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'dono', email: 'ana@example.com', senha });
+    vi.spyOn(prisma.usuario, 'findFirst').mockResolvedValue(null);
+    const updateSpy = vi.spyOn(prisma.usuario, 'update');
+    const token = makeToken(1, 0);
+
+    const res = await request(app)
+      .put('/api/auth/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ email: 'atacante@example.com', senhaAtual: 'chute' });
+
+    expect(res.status).toBe(403);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
   it('ao trocar a senha, incrementa tokenVersion e reemite um token novo (200)', async () => {
+    const senha = await bcrypt.hash('senhaAntiga', 4);
+    vi.spyOn(prisma.usuario, 'findUnique').mockResolvedValue({ tokenVersion: 0, familiaId: 1, papelFamilia: 'dono', email: 'ana@example.com', senha });
     const updateSpy = vi.spyOn(prisma.usuario, 'update')
       .mockResolvedValue({ id: 1, nome: 'Ana', email: 'ana@example.com', foto: null, tokenVersion: 1 });
     const token = makeToken(1, 0);
@@ -217,7 +245,7 @@ describe('PUT /api/auth/profile', () => {
     const res = await request(app)
       .put('/api/auth/profile')
       .set('Authorization', `Bearer ${token}`)
-      .send({ senha: 'novaSenha123' });
+      .send({ senha: 'novaSenha123', senhaAtual: 'senhaAntiga' });
 
     expect(res.status).toBe(200);
     expect(res.body.token).toBeTruthy();

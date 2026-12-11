@@ -35,6 +35,11 @@ const FOTO_DATA_URL_REGEX = /^data:image\/(png|jpe?g|webp|gif);base64,/;
 const MAX_FOTO_LENGTH = 2_000_000; // ~1.5MB decodificado
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hora
 
+// Hash de uma senha qualquer, só pra comparar quando o e-mail não existe: sem isso o login
+// responde bem mais rápido pra e-mail inexistente (pula o bcrypt), e dá pra descobrir pelo
+// tempo de resposta quais e-mails têm conta.
+const HASH_FALSO = bcrypt.hashSync('senha-que-nao-existe', 10);
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -59,11 +64,22 @@ const forgotPasswordLimiter = rateLimit({
   message: { error: 'Muitas solicitações. Tente novamente mais tarde.' },
 });
 
-// Excluir conta pede a senha de novo — limite por usuário (já autenticado), pra não dar
-// pra adivinhar a senha de uma sessão roubada.
+// Excluir conta e trocar e-mail/senha pedem a senha de novo — limite por usuário (já
+// autenticado), pra não dar pra adivinhar a senha a partir de uma sessão roubada.
 const excluirContaLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.userId),
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
+
+// O perfil também salva nome, foto e preferências (uso normal, várias vezes seguidas),
+// então o limite é mais folgado que o da exclusão de conta.
+const senhaAtualLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => String(req.userId),
@@ -124,7 +140,8 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
 
     const user = await prisma.usuario.findUnique({ where: { email }, select: { ...USER_FAMILIA_SELECT, senha: true, tokenVersion: true } });
-    if (!user || !(await bcrypt.compare(senha, user.senha))) {
+    const senhaConfere = await bcrypt.compare(senha, user?.senha || HASH_FALSO);
+    if (!user || !senhaConfere) {
       return res.status(401).json({ error: 'E-mail ou senha incorretos' });
     }
 
@@ -221,9 +238,9 @@ router.get('/me', authMiddleware, async (req, res) => {
 });
 
 // RF03 - Editar dados do usuário
-router.put('/profile', authMiddleware, async (req, res) => {
+router.put('/profile', authMiddleware, senhaAtualLimiter, async (req, res) => {
   try {
-    const { nome, email, senha, foto, resumoSemanal, resumoMensal } = req.body;
+    const { nome, email, senha, senhaAtual, foto, resumoSemanal, resumoMensal } = req.body;
     for (const flag of [resumoSemanal, resumoMensal]) {
       if (flag !== undefined && typeof flag !== 'boolean') {
         return res.status(400).json({ error: 'Preferência de resumo inválida' });
@@ -246,6 +263,20 @@ router.put('/profile', authMiddleware, async (req, res) => {
       }
       if (foto.length > MAX_FOTO_LENGTH) {
         return res.status(400).json({ error: 'Imagem muito grande' });
+      }
+    }
+
+    // Trocar e-mail ou senha pede a senha atual: são os dois dados que dão acesso à conta.
+    // Sem essa checagem, quem pegasse um token de sessão (válido por 7 dias) trocaria os
+    // dois e tomaria a conta de vez. 403 (não 401): 401 faz o front deslogar.
+    if (senha || email) {
+      const atual = await prisma.usuario.findUnique({ where: { id: req.userId }, select: { email: true, senha: true } });
+      const trocaCredencial = Boolean(senha) || (email && email !== atual?.email);
+      if (trocaCredencial) {
+        if (!senhaAtual) return res.status(400).json({ error: 'Digite sua senha atual para trocar o e-mail ou a senha' });
+        if (!atual?.senha || !(await bcrypt.compare(senhaAtual, atual.senha))) {
+          return res.status(403).json({ error: 'Senha atual incorreta' });
+        }
       }
     }
 

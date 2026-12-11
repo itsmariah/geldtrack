@@ -821,7 +821,7 @@ Se a sincronização ainda não tiver terminado depois do tempo máximo de polli
 
 ### OFXImportModal.jsx
 
-**O que faz:** Importação de extrato bancário em formato OFX, em três passos: **upload** (arrastar/soltar ou selecionar o arquivo `.ofx`/`.ofc`, parseado no próprio navegador por `utils/ofxParser.js`), **preview** (tabela com cada transação detectada, checkbox pra incluir/excluir, categoria sugerida editável e conta de destino) e **done** (resumo de quantas foram importadas, com atalhos pra ver no Dashboard ou em Relatórios).
+**O que faz:** Importação de extrato bancário em OFX ou PDF, em três passos: **upload** (arrastar/soltar ou selecionar o arquivo `.ofx`/`.ofc`/`.pdf`, lido no próprio navegador — OFX por `utils/ofxParser.js`; PDF por `utils/extratoPdf.js`, que extrai as linhas com o pdfjs carregado sob demanda, e `utils/extratoTexto.js`, que reconhece as transações por heurística; PDF protegido pede a senha), **preview** (tabela com cada transação detectada, checkbox pra incluir/excluir, tipo receita/despesa clicável pra corrigir, categoria sugerida editável e conta de destino; vindo de PDF, mostra um aviso pra conferir) e **done** (resumo de quantas foram importadas, com atalhos pra ver no Dashboard ou em Relatórios).
 
 **Props:**
 ```jsx

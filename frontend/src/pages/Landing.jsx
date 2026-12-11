@@ -134,7 +134,7 @@ export default function Landing() {
           </Reveal>
           <Reveal className="feature-card" delay={0.07}>
             <div className="feature-icon">📥</div>
-            <h3>Importação de extratos (OFX)</h3>
+            <h3>Importação de extratos (OFX e PDF)</h3>
             <p>Importe extratos bancários com pré-visualização e auto-categorização antes de confirmar.</p>
           </Reveal>
           <Reveal className="feature-card" delay={0.14}>

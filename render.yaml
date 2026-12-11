@@ -29,3 +29,21 @@ services:
       # (ver .github/workflows/resumo-email.yml). Sem ele, o resumo fica desligado.
       - key: CRON_SECRET
         sync: false
+      # Open Finance (Pluggy) — Client ID/Secret da Application no dashboard.pluggy.ai.
+      # Sem eles, a tela "Conectar banco" fica indisponível (o resto do app funciona).
+      - key: PLUGGY_CLIENT_ID
+        sync: false
+      - key: PLUGGY_CLIENT_SECRET
+        sync: false
+      # URL pública deste backend (ex: https://geldtrack-backend.onrender.com) — liga o
+      # webhook da Pluggy (sincronização automática).
+      - key: BACKEND_URL
+        sync: false
+      # "Signing secret" do webhook (Dashboard da Pluggy > Applications > Configure >
+      # Webhooks). Com ele, o webhook só aceita chamadas assinadas pela Pluggy.
+      - key: PLUGGY_WEBHOOK_SECRET
+        sync: false
+      # O Render fica atrás de um proxy: sem isso, o limite de tentativas de login vê todo
+      # mundo com o mesmo IP (o do proxy). Ver server.js.
+      - key: TRUST_PROXY
+        value: "1"

@@ -124,10 +124,13 @@ Atualiza os dados do usuário logado. Todos os campos são opcionais.
   "nome": "Jefferson F.",
   "email": "novo@email.com",
   "senha": "novasenha456",
+  "senhaAtual": "senhaantiga123",
   "resumoSemanal": true,
   "resumoMensal": false
 }
 ```
+
+> **Trocar `email` ou `senha` exige `senhaAtual`.** Sem ela: `400`; errada: `403` (não `401`, que faria o front deslogar). Nome, foto e preferências não pedem a senha. Limitado a 30 requisições a cada 15 minutos por usuário, pra não dar pra adivinhar a senha a partir de uma sessão roubada.
 
 > `resumoSemanal` / `resumoMensal` (booleanos, desligados por padrão) ativam o resumo por e-mail — ver [Resumo por e-mail](#-resumo-por-e-mail). Ao **ligar** um deles, o período que acabou de fechar conta como já enviado: o primeiro e-mail chega no fim da próxima semana/mês. `GET /auth/me` e o login também devolvem os dois campos.
 
@@ -253,7 +256,7 @@ As quatro últimas colunas só são preenchidas em transações convertidas de o
 
 ### POST /transactions/bulk 🔒
 
-Importa transações em lote (usado na importação de extrato OFX). Todas as transações do lote vão para a mesma conta. Limitado a 20 importações por hora por usuário (mais restrito que o limite geral das outras rotas de transação, por ser a operação mais custosa).
+Importa transações em lote (usado na importação de extrato OFX ou PDF — o arquivo é lido no navegador; só as transações confirmadas chegam aqui). Todas as transações do lote vão para a mesma conta. Limitado a 20 importações por hora por usuário (mais restrito que o limite geral das outras rotas de transação, por ser a operação mais custosa).
 
 **Body:**
 ```json
@@ -2096,7 +2099,9 @@ Busca a cotação atual na API pública gratuita `open.er-api.com` (sem chave) e
 
 ### POST /open-finance/webhook
 
-Endpoint chamado pela Pluggy quando o status de uma conexão muda (ex: uma sincronização terminou do lado deles). Não usa JWT — a rota confia no evento recebido e resolve a conexão pelo `itemId` enviado no corpo.
+Endpoint chamado pela Pluggy quando o status de uma conexão muda (ex: uma sincronização terminou do lado deles). Não usa JWT. Com `PLUGGY_WEBHOOK_SECRET` configurado, só aceita chamadas com o cabeçalho `X-Pluggy-Signature` válido (HMAC-SHA256 do corpo cru, com no máximo 5 minutos); sem assinatura válida responde `401`, que a Pluggy não reenvia. O corpo é só um sinal: a sincronização busca o item direto na API da Pluggy.
+
+Eventos que disparam sincronização: `item/updated`, `transactions/created` e `transactions/updated`. Os demais são ignorados.
 
 **Body (enviado pela Pluggy):**
 ```json
@@ -2106,7 +2111,7 @@ Endpoint chamado pela Pluggy quando o status de uma conexão muda (ex: uma sincr
 }
 ```
 
-**Resposta:** sempre `200 OK`, mesmo em caso de erro interno — um erro nosso não deve fazer a Pluggy reentregar o mesmo webhook em loop. Qualquer problema fica só registrado no log do servidor.
+**Resposta:** `200 OK` imediato, **antes** da sincronização, que roda depois em segundo plano: a Pluggy exige resposta em até 10 segundos e reenvia se passar disso. Erros da sincronização ficam só no log do servidor.
 
 ---
 
@@ -2134,6 +2139,8 @@ Registra a conexão bancária depois que o widget termina (callback `onSuccess` 
 ```json
 { "pluggyItemId": "b3e1a4b0-1234-4c56-9abc-1234567890ab" }
 ```
+
+> O item precisa ter sido criado por quem está registrando: o `clientUserId` gravado pela Pluggy (vem do connect token) tem que ser o id do usuário logado; senão, `403`. Isso impede registrar o `itemId` de outra pessoa e importar as transações dela. Registrar de novo um item já conectado na mesma família não duplica: responde `200` e só sincroniza.
 
 **Resposta 201 Created:**
 ```json
@@ -2195,7 +2202,7 @@ Sincronização manual — usada no botão "Sincronizar agora" (e o único jeito
 
 ### DELETE /open-finance/conexoes/:id 🔒
 
-Remove a conexão bancária. As contas e transações já importadas por ela **permanecem** no GeldTrack como histórico — só param de ser atualizadas automaticamente.
+Remove a conexão bancária e revoga o acesso na Pluggy (`DELETE /items/:id` do lado deles). Se a revogação falhar, a conexão é excluída aqui mesmo assim e o erro fica no log. As contas e transações já importadas por ela **permanecem** no GeldTrack como histórico — só param de ser atualizadas automaticamente.
 
 **Exemplo:** `DELETE /api/open-finance/conexoes/1`
 

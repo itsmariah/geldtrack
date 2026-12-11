@@ -19,7 +19,7 @@ const resumosRoutes = require('../routes/resumos');
 // os testes de integração só precisam do roteamento + middlewares de cada router.
 function createTestApp() {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
   app.use('/api/auth', authRoutes);
   app.use('/api/transactions', transactionRoutes);
   app.use('/api/reports', reportsRoutes);

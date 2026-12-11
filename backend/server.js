@@ -27,6 +27,15 @@ const resumosRoutes = require('./routes/resumos');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Atrás de um proxy (Render), req.ip seria sempre o IP do proxy — e todos os limites de
+// tentativas por IP (login, cadastro, esqueci a senha) virariam um contador ÚNICO pra
+// todos os usuários: 10 logins errados de qualquer pessoa bloqueariam o login de todos.
+// TRUST_PROXY = número de proxies confiáveis na frente do app (no Render, 1).
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set('trust proxy', Number.isInteger(hops) ? hops : process.env.TRUST_PROXY);
+}
+
 app.use(helmet());
 
 // In Electron, requests come from file:// (origin: null), so allow all local origins
@@ -34,7 +43,9 @@ const corsOrigin = process.env.ELECTRON === 'true'
   ? true
   : (process.env.FRONTEND_URL || 'http://localhost:5173')
 app.use(cors({ origin: corsOrigin }));
-app.use(express.json({ limit: '5mb' }));
+// Guarda os bytes crus do corpo: a assinatura do webhook da Pluggy é calculada sobre
+// eles (ver utils/pluggyWebhookSignature.js), não sobre o JSON re-serializado.
+app.use(express.json({ limit: '5mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/transactions', transactionRoutes);

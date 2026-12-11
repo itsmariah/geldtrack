@@ -91,7 +91,9 @@ export default function ConectarBancoModal({ onClose, onConnected }) {
   return (
     <PluggyConnect
       connectToken={connectToken}
-      includeSandbox
+      // Bancos de teste da Pluggy ("Pluggy Bank") só em desenvolvimento — em produção
+      // eles apareceriam na lista pra usuários reais. VITE_PLUGGY_SANDBOX=true força ligar.
+      includeSandbox={import.meta.env.DEV || import.meta.env.VITE_PLUGGY_SANDBOX === 'true'}
       onSuccess={handleSuccess}
       onError={handleError}
       onClose={onClose}

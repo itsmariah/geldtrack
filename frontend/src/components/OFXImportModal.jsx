@@ -6,7 +6,15 @@ import api from '../services/api'
 import { useCategorias } from '../context/CategoriasContext'
 import Modal from './Modal'
 import Alert from './Alert'
+import PasswordInput from './PasswordInput'
 import { Loader2, X } from 'lucide-react'
+
+const RE_OFX = /\.(ofx|ofc)$/i
+const RE_PDF = /\.pdf$/i
+
+// Importa extrato em OFX (formato padrão, leitura exata) ou PDF (cada banco tem o seu
+// layout — leitura por heurística, ver utils/extratoTexto.js). Os dois são lidos no
+// navegador: o arquivo não é enviado pro servidor, só as transações que a pessoa confirmar.
 
 export default function OFXImportModal({ contas, onClose, onImported }) {
   const navigate = useNavigate()
@@ -19,20 +27,41 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const [importedCount, setImportedCount] = useState(0)
   const [importedMonth, setImportedMonth] = useState(null)
   const [dragging, setDragging]       = useState(false)
+  const [lendo, setLendo]             = useState(false)
+  const [origem, setOrigem]           = useState(null) // 'ofx' | 'pdf'
+  const [pdfProtegido, setPdfProtegido] = useState(null) // arquivo aguardando a senha
+  const [senhaPdf, setSenhaPdf]       = useState('')
   const inputRef = useRef(null)
 
-  const processFile = async (file) => {
+  const processFile = async (file, senha) => {
     setError('')
     try {
-      if (!/\.(ofx|ofc)$/i.test(file.name)) {
-        throw new Error('Arquivo inválido. Selecione um arquivo .ofx exportado pelo seu banco.')
+      let txs
+      if (RE_OFX.test(file.name)) {
+        txs = parseOFX(await readOFXFile(file))
+        setOrigem('ofx')
+      } else if (RE_PDF.test(file.name)) {
+        setLendo(true)
+        // import dinâmico: o leitor de PDF só é baixado quando alguém importa um PDF
+        const { parseExtratoPdf } = await import('../utils/extratoPdf')
+        txs = await parseExtratoPdf(file, senha)
+        setOrigem('pdf')
+      } else {
+        throw new Error('Arquivo inválido. Selecione um extrato .ofx ou .pdf exportado pelo seu banco.')
       }
-      const content = await readOFXFile(file)
-      const txs = parseOFX(content)
+      setPdfProtegido(null)
+      setSenhaPdf('')
       setTransactions(txs)
       setStep('preview')
     } catch (err) {
-      setError(err.message || 'Erro ao processar o arquivo OFX.')
+      if (err?.name === 'SenhaPdfError') {
+        setPdfProtegido(file)
+        if (err.senhaIncorreta) setError('Senha incorreta. Tente de novo.')
+        return
+      }
+      setError(err.message || 'Erro ao processar o arquivo.')
+    } finally {
+      setLendo(false)
     }
   }
 
@@ -49,6 +78,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const toggleAll    = (val)            => setTransactions(p => p.map(t => ({ ...t, selected: val })))
   const setcat       = (key, categoria) => setTransactions(p => p.map(t => t._key === key ? { ...t, categoria } : t))
   const setCustomCat = (key, value)     => setTransactions(p => p.map(t => t._key === key ? { ...t, customCategoria: value } : t))
+  const toggleTipo   = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, tipo: t.tipo === 'receita' ? 'despesa' : 'receita' } : t))
 
   const resolveCategoria = (t) =>
     t.categoria === 'Outros' && t.customCategoria?.trim() ? t.customCategoria.trim() : t.categoria
@@ -89,14 +119,33 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   return (
     <Modal onClose={onClose} wide>
       <div className="modal-header">
-        <h3>Importar OFX</h3>
+        <h3>Importar extrato</h3>
         <button className="modal-close" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
       </div>
 
         {error && <Alert type="error">{error}</Alert>}
 
         {/* ── STEP 1: upload ── */}
-        {step === 'upload' && (
+        {step === 'upload' && pdfProtegido && (
+          <form onSubmit={(e) => { e.preventDefault(); processFile(pdfProtegido, senhaPdf) }}>
+            <p className="ofx-hint" style={{ marginTop: 0 }}>
+              <strong>{pdfProtegido.name}</strong> é protegido por senha. Muitos bancos usam o CPF (só números) ou parte dele.
+            </p>
+            <div className="form-group">
+              <label htmlFor="pdf-senha">Senha do PDF</label>
+              <PasswordInput id="pdf-senha" value={senhaPdf} onChange={e => setSenhaPdf(e.target.value)} autoComplete="off" autoFocus required />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" onClick={() => { setPdfProtegido(null); setSenhaPdf(''); setError('') }}>Escolher outro arquivo</button>
+              <button type="submit" className="btn btn-primary" disabled={lendo || !senhaPdf}>
+                {lendo && <Loader2 size={16} className="icon-spin" aria-hidden="true" />}
+                Abrir PDF
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 'upload' && !pdfProtegido && (
           <>
             <div
               className={`ofx-dropzone${dragging ? ' ofx-dropzone--active' : ''}`}
@@ -105,13 +154,23 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
             >
-              <div className="ofx-dropzone-icon">📂</div>
-              <p className="ofx-dropzone-title">Arraste o arquivo OFX aqui</p>
-              <p className="ofx-dropzone-sub">ou clique para selecionar · .ofx</p>
-              <input ref={inputRef} type="file" accept=".ofx,.ofc" style={{ display: 'none' }} onChange={handleFileInput} />
+              {lendo ? (
+                <>
+                  <Loader2 size={32} className="icon-spin" aria-hidden="true" />
+                  <p className="ofx-dropzone-title">Lendo o PDF...</p>
+                </>
+              ) : (
+                <>
+                  <div className="ofx-dropzone-icon">📂</div>
+                  <p className="ofx-dropzone-title">Arraste o extrato aqui</p>
+                  <p className="ofx-dropzone-sub">ou clique para selecionar · .ofx ou .pdf</p>
+                </>
+              )}
+              <input ref={inputRef} type="file" accept=".ofx,.ofc,.pdf,application/pdf" style={{ display: 'none' }} onChange={handleFileInput} />
             </div>
             <p className="ofx-hint">
-              Exporte o extrato da sua conta bancária em formato OFX e importe aqui. A maioria dos bancos brasileiros disponibiliza essa opção no internet banking.
+              Prefira OFX quando o banco oferecer: a leitura é exata. Se o banco só exporta PDF (como o Mercado Pago), envie o PDF.
+              Ele é lido aqui no seu aparelho e você confere tudo antes de importar.
             </p>
           </>
         )}
@@ -119,6 +178,11 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
         {/* ── STEP 2: preview ── */}
         {step === 'preview' && (
           <>
+            {origem === 'pdf' && (
+              <Alert type="info">
+                Extrato lido de PDF: confira datas, valores e se cada linha é entrada ou saída (clique no tipo para trocar) antes de importar.
+              </Alert>
+            )}
             <div className="ofx-preview-header">
               <span className="ofx-preview-count">{transactions.length} transação(ões) encontrada(s)</span>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -155,9 +219,15 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                         />
                       </td>
                       <td>
-                        <span className={`ofx-badge ofx-badge--${t.tipo}`}>
+                        <button
+                          type="button"
+                          className={`ofx-badge ofx-badge--${t.tipo}`}
+                          onClick={() => toggleTipo(t._key)}
+                          title="Clique para trocar entre receita e despesa"
+                          aria-label={`${t.tipo === 'receita' ? 'Receita' : 'Despesa'} — trocar para ${t.tipo === 'receita' ? 'despesa' : 'receita'}`}
+                        >
                           {t.tipo === 'receita' ? '↑ Receita' : '↓ Despesa'}
-                        </span>
+                        </button>
                       </td>
                       <td className="ofx-date">{t.data.split('-').reverse().join('/')}</td>
                       <td className="ofx-desc" title={t.descricao}>{t.descricao}</td>
