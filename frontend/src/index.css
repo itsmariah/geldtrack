@@ -1484,6 +1484,10 @@ input[type="month"]::-webkit-calendar-picker-indicator { filter: var(--picker-in
 .ofx-aviso-pdf[open] .ofx-aviso-mais { display: none; }
 .ofx-aviso-pdf p { margin: 0; padding: 0 12px 12px 36px; line-height: 1.6; }
 
+.ofx-lembrado-aviso { font-size: 13px; color: var(--primary-light); margin-bottom: 8px; }
+.ofx-lembrado { color: var(--primary-light); font-weight: 600; }
+.ofx-desfazer { font-size: 11px; font-weight: 500; margin-top: 1px; }
+.ofx-done-nomes { margin-top: -16px; }
 .ofx-dup-aviso { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--alert-warning-fg); margin-bottom: 10px; }
 
 .ofx-filtros { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }

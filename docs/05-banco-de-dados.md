@@ -220,7 +220,9 @@ Agrupados por área, na mesma ordem do `schema.prisma`.
 | anexo, anexoNome | String? | Comprovante anexado (data URL base64) — nunca vem na listagem, só via `GET /transactions/:id/anexo` |
 | updatedAt | DateTime | Atualizado a cada `update()` — sinaliza "editada" na lista |
 
-**TransacaoHistorico** — um registro por edição que muda algum campo financeiro; `alteracoes` (Json) é a lista de `{ campo, de, para }` daquela edição. Trocar só o anexo não gera histórico (evita base64 acumulando aqui).
+**TransacaoHistorico** — um registro por edição que muda algum campo financeiro; `alteracoes` (Json) é a lista de `{ campo, de, para }` daquela edição. Trocar só o anexo não gera histórico (evita base64 acumulando aqui). Correções feitas por script (ex: `scripts/corrigirSinalCartao.js`) também entram aqui, com um campo `motivo` a mais em cada alteração.
+
+**ApelidoDescricao** — nome que a família deu a uma descrição de extrato na importação, aplicado sozinho nas próximas (ex: "Transferência Pix enviada Renilde Barros E Silva" → "Diarista"). `chave` é a descrição original normalizada pelo frontend (minúsculas, sem acento, número nem pontuação — `frontend/src/utils/apelidos.js`), então "UBER *TRIP 1234" e "Uber *trip 9876" caem na mesma regra. `categoria` (texto livre, opcional) só é guardada quando a pessoa escolheu a categoria junto. `@@unique([familiaId, chave])`; some junto com a família (Cascade). "Limpar dados" não apaga, assim como não apaga categorias.
 
 ### Contas, transferências e Open Finance
 

@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { readOFXFile, parseOFX } from '../utils/ofxParser'
 import { guessCategory } from '../utils/categoriaInteligente'
+import { aplicarApelidos, mudancasDeApelidos } from '../utils/apelidos'
 import { fmt } from '../utils/format'
 import api from '../services/api'
 import { useCategorias } from '../context/CategoriasContext'
@@ -70,6 +71,16 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const headerCheckboxRef = useRef(null)
   const [verificando, setVerificando] = useState(false)
   const verificacaoRef = useRef(0) // descarta respostas de verificações antigas (trocou de conta no meio)
+  const apelidosRef = useRef(null) // nomes lembrados, buscados uma vez por abertura do modal
+  const [nomesSalvos, setNomesSalvos] = useState(0)
+
+  // Sem os nomes lembrados a importação funciona igual — só não renomeia nada sozinha.
+  const carregarApelidos = async () => {
+    if (!apelidosRef.current) {
+      apelidosRef.current = api.get('/apelidos').then(({ data }) => data).catch(() => [])
+    }
+    return apelidosRef.current
+  }
 
   // Depois de importar, qualquer jeito de fechar (X, Esc, clicar fora) atualiza o Dashboard —
   // antes só o botão "Ver no Dashboard" fazia isso, e fechar pelo X deixava a tela desatualizada.
@@ -128,6 +139,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
       } else {
         throw new Error('Arquivo inválido. Selecione um extrato .ofx ou .pdf exportado pelo seu banco.')
       }
+      txs = aplicarApelidos(txs, await carregarApelidos(), todasCategorias)
       setNomeArquivo(file.name)
       setPdfProtegido(null)
       setSenhaPdf('')
@@ -154,12 +166,14 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
     if (f) processFile(f)
   }
 
-  const handleDrop = useCallback((e) => {
+  // Sem useCallback: com dependências vazias, o drop usava o processFile da primeira
+  // renderização (com a lista de categorias de quando o modal abriu, às vezes ainda vazia).
+  const handleDrop = (e) => {
     e.preventDefault()
     setDragging(false)
     const f = e.dataTransfer.files?.[0]
     if (f) processFile(f)
-  }, [])
+  }
 
   const voltarParaArquivo = () => {
     setStep('upload')
@@ -172,6 +186,9 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const setcat        = (key, categoria) => atualizar(key, t => ({ ...t, categoria, _catTocada: true }))
   const setCustomCat  = (key, value)     => atualizar(key, t => ({ ...t, customCategoria: value }))
   const toggleTipo    = (key)            => atualizar(key, t => ({ ...t, tipo: t.tipo === 'receita' ? 'despesa' : 'receita' }))
+  // Volta ao texto do extrato. Numa linha com nome lembrado, isso faz o app esquecer o nome
+  // ao importar (ver mudancasDeApelidos).
+  const usarOriginal  = (key)            => atualizar(key, t => ({ ...t, descricao: t._descricaoOriginal }))
   // Renomear (ex: nome fantasia "Renilde Barros E Silva" → "Diarista"). Guarda o texto do
   // extrato pra mostrar como referência. Se a pessoa ainda não escolheu a categoria à mão,
   // tenta sugerir de novo pelo nome novo — mas só troca se achar algo melhor que "Outros".
@@ -235,6 +252,17 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
       }
       const topMonth = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null
       setImportedMonth(topMonth)
+
+      // Grava os nomes trocados pra próxima importação. Falhar aqui não desfaz nada — as
+      // transações já foram importadas; só não ficam lembrados.
+      const mudancas = mudancasDeApelidos(transactions, resolveCategoria)
+      if (mudancas.salvar.length || mudancas.remover.length) {
+        try {
+          await api.put('/apelidos', mudancas)
+          setNomesSalvos(mudancas.salvar.length)
+          apelidosRef.current = null
+        } catch { /* segue sem lembrar */ }
+      }
       setStep('done')
     } catch (err) {
       setError(err.response?.data?.error || 'Erro ao importar transações.')
@@ -245,6 +273,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
 
   const selected = transactions.filter(t => t.selected)
   const qtdDuplicadas = transactions.filter(t => t._duplicada).length
+  const qtdLembrados = transactions.filter(t => t._apelido && t.descricao !== t._descricaoOriginal).length
   const totalReceitas = selected.filter(t => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0)
   const totalDespesas = selected.filter(t => t.tipo === 'despesa').reduce((s, t) => s + t.valor, 0)
   const resultado = totalReceitas - totalDespesas
@@ -380,6 +409,14 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
             </details>
           )}
 
+          {qtdLembrados > 0 && (
+            <div className="ofx-lembrado-aviso" role="status">
+              {qtdLembrados === 1
+                ? '1 descrição foi trocada pelo nome que você usou antes.'
+                : `${qtdLembrados} descrições foram trocadas pelos nomes que você usou antes.`}
+            </div>
+          )}
+
           {!verificando && qtdDuplicadas > 0 && (
             <div className="ofx-dup-aviso" role="status">
               {qtdDuplicadas === 1
@@ -452,7 +489,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                   <th><span className="sr-only">Importar</span></th>
                   <th>Tipo</th>
                   <th>Data</th>
-                  <th title="Clique na descrição para renomear">Descrição <Pencil size={11} aria-hidden="true" /></th>
+                  <th title="Clique na descrição para renomear. O nome novo é lembrado nas próximas importações.">Descrição <Pencil size={11} aria-hidden="true" /></th>
                   <th>Categoria</th>
                   <th style={{ textAlign: 'right' }}>Valor</th>
                 </tr>
@@ -499,7 +536,15 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                           <Pencil size={12} className="ofx-desc-lapis" aria-hidden="true" />
                         </span>
                         {renomeada && (
-                          <span className="ofx-desc-original" title={t._descricaoOriginal}>no extrato: {t._descricaoOriginal}</span>
+                          <span className="ofx-desc-original" title={t._descricaoOriginal}>
+                            {t._apelido && <span className="ofx-lembrado">nome lembrado · </span>}
+                            no extrato: {t._descricaoOriginal}
+                          </span>
+                        )}
+                        {renomeada && (
+                          <button type="button" className="ofx-link ofx-desfazer" onClick={() => usarOriginal(t._key)}>
+                            {t._apelido ? 'usar o do extrato' : 'desfazer'}
+                          </button>
                         )}
                       </td>
                       <td className="ofx-col-cat">
@@ -592,6 +637,13 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
               <>{plural(transactions.length - selected.length, 'linha ficou', 'linhas ficaram')} de fora.</>
             )}
           </p>
+          {nomesSalvos > 0 && (
+            <p className="ofx-done-sub ofx-done-nomes">
+              {nomesSalvos === 1
+                ? 'O nome que você trocou será usado sozinho nas próximas importações.'
+                : `Os ${nomesSalvos} nomes que você trocou serão usados sozinhos nas próximas importações.`}
+            </p>
+          )}
           <div className="modal-footer ofx-done-acoes">
             <button className="btn btn-outline" onClick={fechar}>
               Ver no Dashboard

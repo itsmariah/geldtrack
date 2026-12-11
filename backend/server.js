@@ -23,6 +23,7 @@ const cambioRoutes = require('./routes/cambio');
 const eventosRoutes = require('./routes/eventos');
 const gruposRoutes = require('./routes/grupos');
 const resumosRoutes = require('./routes/resumos');
+const apelidosRoutes = require('./routes/apelidos');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -62,6 +63,7 @@ app.use('/api/cambio', cambioRoutes);
 app.use('/api/eventos', eventosRoutes);
 app.use('/api/grupos', gruposRoutes);
 app.use('/api/resumos', resumosRoutes);
+app.use('/api/apelidos', apelidosRoutes);
 
 app.listen(PORT, () => {
   console.log(`GeldTrack API rodando em http://localhost:${PORT}`);

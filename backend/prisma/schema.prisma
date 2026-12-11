@@ -72,6 +72,25 @@ model Familia {
   metas             Meta[]
   orcamentos        Orcamento[]
   eventos           Evento[]
+  apelidos          ApelidoDescricao[]
+}
+
+// Nome que a família deu a uma descrição de extrato, aplicado sozinho nas próximas
+// importações (ex: "Transferência Pix enviada Renilde Barros E Silva" → "Diarista").
+// "chave" é a descrição original já normalizada pelo frontend (minúsculas, sem acento,
+// número nem pontuação — ver frontend/src/utils/apelidos.js), então "UBER *TRIP 1234" e
+// "Uber *trip 9876" caem na mesma regra. "categoria" é opcional: só é lembrada quando a
+// pessoa escolheu a categoria à mão junto com o nome. Texto livre, como em Transacao.
+model ApelidoDescricao {
+  id        Int      @id @default(autoincrement())
+  familiaId Int
+  chave     String
+  descricao String
+  categoria String?
+  updatedAt DateTime @default(now()) @updatedAt
+  familia   Familia  @relation(fields: [familiaId], references: [id], onDelete: Cascade)
+
+  @@unique([familiaId, chave])
 }
 
 // Metadados de exibição (ícone/cor) por categoria — de propósito NÃO é uma foreign key

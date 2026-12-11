@@ -2113,6 +2113,37 @@ Busca a cotação atual na API pública gratuita `open.er-api.com` (sem chave) e
 
 ---
 
+## 🏷️ Nomes lembrados (importação de extrato)
+
+Nomes que a família deu a descrições de extrato na prévia da importação, aplicados sozinhos nas próximas importações. Ver o model `ApelidoDescricao`. A `chave` é a descrição original já normalizada pelo frontend (`frontend/src/utils/apelidos.js`): só letras minúsculas sem acento e espaços.
+
+### GET /apelidos 🔒
+
+Lista os nomes lembrados da família (até 5000, os mais recentes primeiro).
+
+**Resposta 200 OK:**
+```json
+[{ "chave": "transferencia pix enviada renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia" }]
+```
+
+### PUT /apelidos 🔒
+
+Grava (cria ou atualiza) e remove nomes de uma vez. A prévia chama depois de importar, com o que foi renomeado e o que voltou ao texto do extrato. Mesma chave repetida em `salvar`: vale a última.
+
+**Body:**
+```json
+{
+  "salvar": [{ "chave": "renilde barros e silva", "descricao": "Diarista", "categoria": "Moradia" }],
+  "remover": ["manaira"]
+}
+```
+
+**Resposta 200 OK:** `{ "salvos": 1, "removidos": 1 }`
+
+**Erros:** `400` com lote vazio, mais de 500 itens, chave fora do formato normalizado, descrição vazia ou com mais de 200 caracteres, ou categoria vazia.
+
+---
+
 ## 🏛️ Rotas de Open Finance
 
 > Sincronização automática de contas bancárias reais via [Pluggy](https://pluggy.ai/) (Open Finance). O GeldTrack **nunca guarda credenciais bancárias nem tokens de acesso ao banco** — a Pluggy cuida disso inteiramente do lado dela; o backend só guarda o `pluggyItemId` (identificador da conexão) e, depois de sincronizada, o `pluggyAccountId`/`pluggyTransactionId` de cada conta/transação importada, usados só para não duplicar dados numa sincronização seguinte.
