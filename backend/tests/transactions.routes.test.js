@@ -607,11 +607,12 @@ describe('POST /api/transactions/bulk/verificar', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(res.body.duplicadas).toEqual([{ indice: 1, descricaoExistente: 'Cinema' }]);
+    expect(res.body.duplicadas).toEqual([{ indice: 1, descricaoExistente: 'Cinema', dataExistente: '2026-08-10' }]);
     const where = findSpy.mock.calls[0][0].where;
     expect(where.familiaId).toBe(1);
     expect(where.contaId).toBe(1);
-    expect(where.data.in.sort()).toEqual(['2026-08-10', '2026-08-11']);
+    // datas do extrato ± 1 dia
+    expect(where.data.in.sort()).toEqual(['2026-08-09', '2026-08-10', '2026-08-11', '2026-08-12']);
   });
 
   it('rejeita conta de outra família (400) sem consultar transações', async () => {

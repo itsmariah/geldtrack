@@ -14,7 +14,7 @@ const { buildTransactionDiff } = require('../utils/buildTransactionDiff');
 const { notifyOrcamentoEstouradoSeNecessario } = require('../utils/notifyOrcamentoEstourado');
 const { reorderDia } = require('../utils/reorderDia');
 const { proximaOrdemDoDia } = require('../utils/proximaOrdemDoDia');
-const { marcarDuplicadas } = require('../utils/marcarDuplicadas');
+const { marcarDuplicadas, datasParaBuscar } = require('../utils/marcarDuplicadas');
 
 // Fire-and-forget (mesmo padrão do e-mail de reset de senha em auth.js): a resposta da
 // rota não deve esperar o envio de e-mail, e uma falha aqui não pode derrubar a requisição.
@@ -157,8 +157,8 @@ router.post('/bulk', bulkImportLimiter, async (req, res) => {
   }
 });
 
-// Antes de importar: quais linhas do extrato já existem na conta escolhida (mesma data,
-// tipo e valor — ver utils/marcarDuplicadas.js). Só leitura; a prévia usa o resultado pra
+// Antes de importar: quais linhas do extrato já existem na conta escolhida (mesmo tipo e
+// valor, data com até 1 dia de diferença — ver utils/marcarDuplicadas.js). Só leitura; a prévia usa o resultado pra
 // marcar e desmarcar essas linhas. Fica no limite geral (não no bulkImportLimiter), porque
 // trocar a conta na prévia refaz a verificação.
 router.post('/bulk/verificar', async (req, res) => {
@@ -179,7 +179,7 @@ router.post('/bulk/verificar', async (req, res) => {
     if (datas.length === 0) return res.json({ duplicadas: [] });
 
     const existentes = await prisma.transacao.findMany({
-      where: { familiaId: req.familiaId, contaId: Number(contaId), data: { in: datas } },
+      where: { familiaId: req.familiaId, contaId: Number(contaId), data: { in: datasParaBuscar(datas) } },
       select: { data: true, tipo: true, valor: true, descricao: true },
       orderBy: { createdAt: 'asc' },
     });

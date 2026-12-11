@@ -38,7 +38,8 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const [verificando, setVerificando] = useState(false)
   const verificacaoRef = useRef(0) // descarta respostas de verificações antigas (trocou de conta no meio)
 
-  // Marca as linhas que já existem na conta escolhida (mesma data, tipo e valor — ver
+  // Marca as linhas que já existem na conta escolhida (mesmo tipo e valor, data com até 1
+  // dia de diferença — ver
   // backend/utils/marcarDuplicadas.js) e desmarca essas linhas. Refaz ao trocar a conta ou o
   // tipo de alguma linha. Linha que a pessoa marcou/desmarcou à mão (_tocada) não muda de
   // seleção sozinha; só ganha ou perde o aviso "Já existe".
@@ -54,7 +55,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
     })
       .then(({ data }) => {
         if (id !== verificacaoRef.current) return
-        const porChave = new Map(data.duplicadas.map(d => [chaves[d.indice], d.descricaoExistente]))
+        const porChave = new Map(data.duplicadas.map(d => [chaves[d.indice], { descricao: d.descricaoExistente, data: d.dataExistente }]))
         setTransactions(p => p.map(t => {
           const duplicada = porChave.has(t._key)
           const eraDuplicada = Boolean(t._duplicada)
@@ -62,7 +63,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
             : duplicada ? false
             : eraDuplicada ? true
             : t.selected
-          return { ...t, selected, _duplicada: duplicada ? { descricao: porChave.get(t._key) } : null }
+          return { ...t, selected, _duplicada: duplicada ? porChave.get(t._key) : null }
         }))
       })
       // Sem a verificação a importação continua possível — só não marca nada.
@@ -119,6 +120,12 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
   const setcat       = (key, categoria) => setTransactions(p => p.map(t => t._key === key ? { ...t, categoria } : t))
   const setCustomCat = (key, value)     => setTransactions(p => p.map(t => t._key === key ? { ...t, customCategoria: value } : t))
   const toggleTipo   = (key)            => setTransactions(p => p.map(t => t._key === key ? { ...t, tipo: t.tipo === 'receita' ? 'despesa' : 'receita' } : t))
+
+  const textoDuplicada = (t) => {
+    const { descricao, data } = t._duplicada
+    const outroDia = data && data !== t.data ? ` em ${data.split('-').reverse().join('/')}` : ''
+    return `Já existe nesta conta uma transação de mesmo tipo e valor${outroDia}${descricao ? `: "${descricao}"` : ''}. Marque a linha se for outra transação.`
+  }
 
   const resolveCategoria = (t) =>
     t.categoria === 'Outros' && t.customCategoria?.trim() ? t.customCategoria.trim() : t.categoria
@@ -287,7 +294,7 @@ export default function OFXImportModal({ contas, onClose, onImported }) {
                         {t._duplicada && (
                           <span
                             className="ofx-badge ofx-badge--existente"
-                            title={`Já existe nesta conta uma transação com a mesma data, tipo e valor${t._duplicada.descricao ? `: "${t._duplicada.descricao}"` : ''}. Marque a linha se for outra transação.`}
+                            title={textoDuplicada(t)}
                           >
                             Já existe
                           </span>
