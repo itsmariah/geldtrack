@@ -115,9 +115,9 @@ Salva no banco: { nome, email, hash }
               ↓
 jwt.sign({ id }) → gera token
               ↓
-Retorna: { token, user }
+Grava o token num cookie httpOnly e retorna { user }
               ↓
-React salva token no localStorage
+React guarda só os dados do usuário (o token ele nem vê)
               ↓
 Redireciona para /dashboard
 ```
@@ -133,10 +133,10 @@ Backend busca usuário pelo e-mail
               ↓
 bcrypt.compare(senhaDigitada, hashSalvo)
               ↓
-       Igual? → gera JWT → retorna { token, user }
+       Igual? → gera JWT → grava no cookie httpOnly → retorna { user }
      Diferente? → retorna 401 Unauthorized
               ↓
-React salva token no localStorage
+React guarda só os dados do usuário (o token ele nem vê)
               ↓
 Redireciona para /dashboard
 ```
@@ -144,12 +144,13 @@ Redireciona para /dashboard
 ### Requisição autenticada (ex: listar transações)
 
 ```
-React inclui token no header:
-Authorization: Bearer eyJhbGci...
+O navegador manda o cookie sozinho
+(+ cabeçalho X-Requested-With, posto pelo api.js)
               ↓
 Express recebe a requisição
               ↓
-authMiddleware extrai o token do header
+authMiddleware lê o token do cookie
+(ou do header Authorization, no Electron)
               ↓
 jwt.verify(token, secret)
               ↓
@@ -165,30 +166,37 @@ Retorna apenas as transações daquele usuário
 
 ---
 
-## Como o frontend gerencia o token
+## Onde o token fica: cookie httpOnly
 
-O token é salvo no `localStorage` do navegador:
+O token **não fica acessível ao JavaScript da página**. No login, cadastro e troca de senha o backend grava o JWT num cookie `geldtrack_sessao` (`backend/utils/sessao.js`):
 
-```js
-// Ao fazer login com sucesso:
-localStorage.setItem('token', data.token)
-localStorage.setItem('user', JSON.stringify(data.user))
+| Atributo | Valor | Por quê |
+|----------|-------|---------|
+| `HttpOnly` | sim | o JavaScript não lê o cookie: um script malicioso injetado na página (XSS) não consegue copiar o token e usá-lo de outro lugar |
+| `Secure` | em HTTPS | o cookie nunca trafega sem criptografia |
+| `SameSite` | `Lax` | outro site não consegue fazer o navegador mandar o cookie numa requisição que altera dados |
+| `Path` | `/api` | só vai nas chamadas à API |
+| `Max-Age` | 7 dias | igual à validade do JWT |
 
-// Em todas as requisições seguintes (configurado no api.js):
-api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+O frontend guarda no `localStorage` só os dados do usuário (`user`), pra abrir a tela sem esperar o servidor. Se o cookie tiver expirado, a primeira chamada à API volta 401 e o interceptor do `api.js` manda pro login. **Sair** chama `POST /api/auth/logout`, que apaga o cookie (o JavaScript não consegue apagar um cookie httpOnly).
 
-// Ao fazer logout:
-localStorage.removeItem('token')
-localStorage.removeItem('user')
-```
+### Mesmo site: o proxy /api da Vercel
 
-O `AuthContext.jsx` cuida de carregar o token do localStorage quando a página é recarregada, mantendo o usuário logado.
+Cookie só funciona bem quando a API está no mesmo site da página: Safari, iPhone e abas anônimas bloqueiam cookies de outro site. Por isso o app web chama sempre `/api` no próprio domínio:
 
----
+- **produção:** o `frontend/vercel.json` repassa `/api/*` da Vercel para o backend no Render;
+- **desenvolvimento:** o proxy do Vite (`vite.config.js`) repassa para `localhost:3001`.
 
-## Por que localStorage e não cookie?
+Como as requisições passam por dois proxies (Vercel e Render), o backend roda com `TRUST_PROXY=2` pra enxergar o IP real de quem acessa nos limites de tentativas. O login também tem um limite por e-mail (10 senhas erradas a cada 15 minutos), que vale mesmo pra quem troca de IP.
 
-Para este projeto acadêmico, o localStorage é mais simples de implementar. Em produção, cookies `HttpOnly` seriam mais seguros pois são inacessíveis via JavaScript, protegendo contra ataques XSS. Isso seria uma melhoria futura.
+### Proteção contra CSRF
+
+O navegador manda o cookie sozinho, então o backend precisa saber se a requisição veio do próprio app. Além do `SameSite=Lax`, o `api.js` manda o cabeçalho `X-Requested-With: XMLHttpRequest` em toda requisição, e o `authMiddleware` recusa com **403** qualquer alteração (POST/PUT/PATCH/DELETE) autenticada por cookie sem esse cabeçalho. Um formulário ou imagem de outro site não consegue mandar cabeçalho próprio, e um `fetch` de outro site com ele esbarra no CORS.
+
+### Exceções que ainda usam `Authorization: Bearer`
+
+- **App desktop (Electron):** carrega a página via `file://`, onde cookie não funciona. Lá o token continua no `localStorage` e vai no cabeçalho (`usaTokenLocal` no `api.js`); o backend embutido roda com `ELECTRON=true` e devolve o token no corpo do login.
+- **Versão antiga do app em cache:** o PWA só atualiza quando a pessoa aceita o aviso, então a versão anterior (que guardava o token no `localStorage`) ainda pode estar aberta. O backend devolve o token no corpo pra quem não manda o cabeçalho `X-Requested-With`, e continua aceitando `Bearer`. Quando a pessoa abre a versão nova com um token antigo salvo, o `AuthContext` chama `POST /api/auth/sessao`, que troca esse token por um cookie, e o apaga do `localStorage`.
 
 ---
 

@@ -19,7 +19,9 @@
 
 ## Autenticação nas requisições
 
-Rotas marcadas com 🔒 exigem o token JWT no header:
+Rotas marcadas com 🔒 exigem login. O app web manda o token sozinho, no cookie httpOnly `geldtrack_sessao` que o backend grava no login (ver `06-autenticacao.md`). Alterações (POST/PUT/PATCH/DELETE) autenticadas por cookie precisam também do cabeçalho `X-Requested-With` — sem ele, **403** (proteção contra CSRF).
+
+O app desktop (Electron) e a versão antiga do app usam o token no header:
 
 ```
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
@@ -49,7 +51,6 @@ Cadastra um novo usuário.
 **Resposta 201 Created:**
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": 1,
     "nome": "Jefferson Fidelis",
@@ -84,7 +85,6 @@ Autentica um usuário existente.
 **Resposta 200 OK:**
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": 1,
     "nome": "Jefferson Fidelis",
@@ -93,11 +93,30 @@ Autentica um usuário existente.
 }
 ```
 
+Também grava o cookie de sessão `geldtrack_sessao` (httpOnly, 7 dias) — o mesmo vale pro cadastro. O campo `token` só vem no corpo para o Electron e para quem não manda o cabeçalho `X-Requested-With` (versão antiga do app).
+
 **Erros possíveis:**
 | Código | Mensagem | Causa |
 |--------|----------|-------|
 | 400 | "Preencha e-mail e senha" | Campo faltando |
 | 401 | "E-mail ou senha incorretos" | Credenciais erradas |
+| 429 | "Muitas tentativas..." | 10 tentativas por IP, ou 10 senhas erradas no mesmo e-mail, em 15 minutos |
+
+---
+
+### POST /auth/logout
+
+Apaga o cookie de sessão. Não exige login (sair com a sessão já expirada também limpa o cookie).
+
+**Resposta:** `204 No Content`
+
+---
+
+### POST /auth/sessao 🔒
+
+Troca o token enviado no header `Authorization` (guardado pela versão antiga do app) por um cookie de sessão. O frontend chama uma vez, ao abrir, e apaga o token do `localStorage`.
+
+**Resposta:** `204 No Content`
 
 ---
 

@@ -31,7 +31,10 @@ const PORT = process.env.PORT || 3001;
 // Atrás de um proxy (Render), req.ip seria sempre o IP do proxy — e todos os limites de
 // tentativas por IP (login, cadastro, esqueci a senha) virariam um contador ÚNICO pra
 // todos os usuários: 10 logins errados de qualquer pessoa bloqueariam o login de todos.
-// TRUST_PROXY = número de proxies confiáveis na frente do app (no Render, 1).
+// TRUST_PROXY = número de proxies confiáveis na frente do app. Em produção, 2: o app web
+// chama a API pelo proxy /api da Vercel (frontend/vercel.json), que repassa ao Render —
+// a Vercel grava o IP do usuário no X-Forwarded-For e o proxy do Render acrescenta o IP
+// da Vercel. Com 1, todo mundo apareceria com o IP da Vercel.
 if (process.env.TRUST_PROXY) {
   const hops = Number(process.env.TRUST_PROXY);
   app.set('trust proxy', Number.isInteger(hops) ? hops : process.env.TRUST_PROXY);

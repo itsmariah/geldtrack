@@ -43,7 +43,7 @@ services:
       # Webhooks). Com ele, o webhook só aceita chamadas assinadas pela Pluggy.
       - key: PLUGGY_WEBHOOK_SECRET
         sync: false
-      # O Render fica atrás de um proxy: sem isso, o limite de tentativas de login vê todo
-      # mundo com o mesmo IP (o do proxy). Ver server.js.
+      # Dois proxies na frente do app (o /api da Vercel e o do Render): sem isso, o limite
+      # de tentativas de login vê todo mundo com o mesmo IP (o do proxy). Ver server.js.
       - key: TRUST_PROXY
-        value: "1"
+        value: "2"

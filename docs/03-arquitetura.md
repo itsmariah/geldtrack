@@ -19,7 +19,7 @@ O GeldTrack segue o modelo **Cliente-Servidor**, uma das arquiteturas mais comun
 │                      │ HTTP (Axios)                         │
 └──────────────────────┼──────────────────────────────────────┘
                        │
-        /api/... (dev: proxy do Vite · prod: VITE_API_URL direto)
+        /api/... (dev: proxy do Vite · prod: proxy /api da Vercel)
                        │
 ┌──────────────────────▼──────────────────────────────────────┐
 │              BACKEND (Node.js + Express)                    │
@@ -103,7 +103,7 @@ Express responde com { id, tipo, valor, ... }
 React atualiza a lista na tela
 ```
 
-> O redirecionamento `/api → localhost:3001` é chamado de **proxy** e é configurado no `vite.config.js` — mas só existe em desenvolvimento. Em produção (frontend na Vercel, backend no Render) não há proxy: o Axios chama a URL do backend diretamente, configurada na variável de ambiente `VITE_API_URL` do build da Vercel (`frontend/src/services/api.js`). No app desktop (Electron, que carrega via `file://`), a mesma lógica aponta sempre para `http://localhost:3001/api`, já que o backend roda embutido no processo do Electron.
+> O redirecionamento `/api → localhost:3001` é chamado de **proxy** e é configurado no `vite.config.js` — mas só existe em desenvolvimento. Em produção (frontend na Vercel, backend no Render) quem faz esse papel é a própria Vercel: o `frontend/vercel.json` repassa `/api/*` para o backend no Render. Assim a API fica no mesmo site da página, o que o cookie de login precisa (ver `06-autenticacao.md`). No app desktop (Electron, que carrega via `file://`), a mesma lógica aponta sempre para `http://localhost:3001/api`, já que o backend roda embutido no processo do Electron.
 
 ---
 

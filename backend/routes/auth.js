@@ -11,6 +11,7 @@ const { gerarCodigoUnico } = require('../utils/gerarCodigoFamilia');
 const { chavesAoAtivar } = require('../utils/enviarResumos');
 const { excluirConta } = require('../utils/excluirConta');
 const { normalizarEmail } = require('../utils/normalizarEmail');
+const { iniciarSessao, encerrarSessao, tokenDaRequisicao, devolverTokenNoCorpo } = require('../utils/sessao');
 const pluggyClient = require('../utils/pluggyClient');
 
 const USER_FAMILIA_SELECT = {
@@ -46,6 +47,20 @@ const loginLimiter = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
+
+// Segundo limite do login, por conta: só conta as tentativas que falharam, e vale mesmo
+// pra quem trocar de IP (ou forjar o cabeçalho X-Forwarded-For chamando o backend direto,
+// sem passar pelo proxy da Vercel — ver TRUST_PROXY no server.js).
+const loginPorEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: (req) => !normalizarEmail(req.body?.email),
+  keyGenerator: (req) => `email:${normalizarEmail(req.body.email)}`,
   message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
 });
 
@@ -124,8 +139,9 @@ router.post('/register', registerLimiter, async (req, res) => {
     });
 
     const token = jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, JWT_SECRET, { expiresIn: '7d' });
+    iniciarSessao(req, res, token);
     res.status(201).json({
-      token,
+      ...(devolverTokenNoCorpo(req) && { token }),
       user: serializeUserWithFamilia({ id: user.id, nome: user.nome, email: user.email, foto: user.foto, papelFamilia: user.papelFamilia, familia }),
     });
   } catch (err) {
@@ -134,7 +150,7 @@ router.post('/register', registerLimiter, async (req, res) => {
 });
 
 // RF02 - Login
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginLimiter, loginPorEmailLimiter, async (req, res) => {
   try {
     const { senha } = req.body;
     const email = normalizarEmail(req.body.email);
@@ -150,7 +166,8 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const token = jwt.sign({ id: user.id, tokenVersion: user.tokenVersion }, JWT_SECRET, { expiresIn: '7d' });
     const { senha: _senha, tokenVersion: _tokenVersion, ...userFields } = user;
-    res.json({ token, user: serializeUserWithFamilia(userFields) });
+    iniciarSessao(req, res, token);
+    res.json({ ...(devolverTokenNoCorpo(req) && { token }), user: serializeUserWithFamilia(userFields) });
   } catch (err) {
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
@@ -224,6 +241,22 @@ router.post('/reset-password', loginLimiter, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
+});
+
+// Sair: apaga o cookie de sessão. Não exige login — sair com a sessão já expirada também
+// precisa limpar o cookie. (O token em si continua válido até expirar; "sair de todos os
+// aparelhos" é trocar a senha, que incrementa tokenVersion.)
+router.post('/logout', (req, res) => {
+  encerrarSessao(req, res);
+  res.status(204).send();
+});
+
+// Troca o token guardado pela versão antiga do app (localStorage, enviado no cabeçalho)
+// por um cookie de sessão — o frontend novo chama uma vez ao abrir e esquece o token.
+router.post('/sessao', authMiddleware, (req, res) => {
+  const { token, via } = tokenDaRequisicao(req);
+  if (via === 'cabecalho') iniciarSessao(req, res, token);
+  res.status(204).send();
 });
 
 // Dados do usuário logado
@@ -323,7 +356,10 @@ router.put('/profile', authMiddleware, senhaAtualLimiter, async (req, res) => {
     const { tokenVersion, ...userFields } = updated;
     const response = serializeUserWithFamilia(userFields);
     if (trocandoSenha) {
-      response.token = jwt.sign({ id: updated.id, tokenVersion }, JWT_SECRET, { expiresIn: '7d' });
+      // O token antigo deixou de valer: o cookie recebe o novo pra não deslogar quem trocou.
+      const token = jwt.sign({ id: updated.id, tokenVersion }, JWT_SECRET, { expiresIn: '7d' });
+      iniciarSessao(req, res, token);
+      if (devolverTokenNoCorpo(req)) response.token = token;
     }
     res.json(response);
   } catch (err) {
@@ -352,6 +388,7 @@ router.delete('/conta', authMiddleware, excluirContaLimiter, async (req, res) =>
       try { await pluggyClient.deleteItem(itemId); } catch (err) { console.error('Erro ao revogar item na Pluggy:', err.message); }
     }
 
+    encerrarSessao(req, res);
     res.status(204).send();
   } catch (err) {
     console.error('Erro ao excluir conta:', err);

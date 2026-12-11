@@ -172,7 +172,7 @@ Roda como **aplicação web**, como **app instalável no celular (PWA)** e como 
 | Frontend | React 18 + Vite 5 + React Router 6, CSS puro com temas via custom properties |
 | Backend | Node.js + Express 4 (API REST) |
 | Banco de dados | PostgreSQL + Prisma ORM (valores em `Decimal(12,2)`) |
-| Autenticação | JWT (HS256, 7 dias, invalidação por `tokenVersion`) + senhas com bcrypt |
+| Autenticação | JWT (HS256, 7 dias, invalidação por `tokenVersion`) num cookie httpOnly + senhas com bcrypt |
 | Segurança | Helmet + express-rate-limit |
 | Gráficos | Recharts |
 | Arrastar e soltar | dnd kit (mouse, toque e teclado) |
@@ -936,6 +936,7 @@ O banco é **PostgreSQL**, acessado via Prisma ORM a partir da string de conexã
 - Senhas armazenadas com hash **bcrypt** (fator 10) — nunca em texto puro
 - Autenticação via **JWT** (algoritmo fixado em `HS256`) com expiração de 7 dias, segredo obrigatório via `JWT_SECRET` (o servidor recusa iniciar sem essa variável)
 - Trocar a senha invalida qualquer token JWT emitido antes disso (`tokenVersion`), mesmo dentro da janela de 7 dias
+- O token fica num cookie `HttpOnly` + `SameSite=Lax` (o JavaScript da página não o enxerga, então um XSS não consegue roubá-lo), e alterações autenticadas por cookie exigem o cabeçalho `X-Requested-With` (proteção contra CSRF) — ver [docs/06-autenticacao.md](docs/06-autenticacao.md)
 - Token de redefinição de senha armazenado como hash (sha256), nunca em texto puro
 - Rate limiting em `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/reset-password` e em todas as rotas de transações/relatórios
 - Cabeçalhos de segurança via `helmet`
@@ -1000,10 +1001,10 @@ O banco de dados é **PostgreSQL** (não SQLite), hospedado gratuitamente no **[
 1. [vercel.com](https://vercel.com) → **Add New → Project** → importe o repositório.
 2. **Root Directory**: `frontend`
 3. Framework preset: **Vite** (a Vercel detecta sozinha; build command `npm run build`, output `dist`)
-4. Variável de ambiente: `VITE_API_URL` = URL do app criado no Render + `/api` (ex: `https://moneytrack-backend.onrender.com/api`)
+4. No [`frontend/vercel.json`](frontend/vercel.json), confira se o rewrite de `/api/:path*` aponta para a URL do seu serviço no Render. O app chama a API pelo próprio domínio da Vercel, que repassa ao Render — o cookie de login precisa disso (Safari e iPhone bloqueiam cookie de outro site). Não defina `VITE_API_URL`: ela não é mais usada.
 5. Deploy. Depois disso, pegue a URL gerada pela Vercel e atualize `FRONTEND_URL` nas variáveis de ambiente do serviço no Render, se ainda não tiver usado a URL final no passo anterior.
 
-O `vercel.json` já cuida do rewrite de SPA (`BrowserRouter`), então rotas como `/dashboard` funcionam mesmo com acesso direto/F5.
+O `vercel.json` também cuida do rewrite de SPA (`BrowserRouter`), então rotas como `/dashboard` funcionam mesmo com acesso direto/F5.
 
 ### Resumo por e-mail (GitHub Actions)
 
@@ -1053,7 +1054,7 @@ Landing Page (/)
         ↓
 Cadastro (/cadastro) ou Login (/login)
         ↓
-Token JWT gerado e salvo no navegador
+Token JWT gerado e guardado num cookie httpOnly
         ↓
 Dashboard (/dashboard)
     ├── Ver saldo, receitas e despesas

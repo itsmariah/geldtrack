@@ -1,15 +1,24 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../database/db');
+const { tokenDaRequisicao, veioDoApp } = require('../utils/sessao');
 
 const JWT_SECRET = process.env.JWT_SECRET;
+const METODOS_SEGUROS = ['GET', 'HEAD', 'OPTIONS'];
 
 async function authMiddleware(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  // Token no cookie de sessão (web) ou no cabeçalho Authorization (Electron e versão
+  // antiga do app) — ver utils/sessao.js.
+  const { token, via } = tokenDaRequisicao(req);
+  if (!token) {
     return res.status(401).json({ error: 'Token não fornecido' });
   }
+  // Proteção contra CSRF: o navegador manda o cookie sozinho, então requisição que altera
+  // dados autenticada por cookie precisa provar que veio do próprio app. 403 (não 401):
+  // 401 faz o front deslogar.
+  if (via === 'cookie' && !METODOS_SEGUROS.includes(req.method) && !veioDoApp(req)) {
+    return res.status(403).json({ error: 'Requisição recusada' });
+  }
 
-  const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
 
